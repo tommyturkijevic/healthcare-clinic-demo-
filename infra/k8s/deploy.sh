@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# Clinic workloads in AMP's k3d cluster (namespace clinic). Idempotent.
+#   infra/k8s/deploy.sh [all|thunderid|status]
+# Never touches other namespaces (alvkulla shares this cluster).
+set -euo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$ROOT"
+CTX=k3d-amp-local
+NS=clinic
+K="kubectl --context $CTX"
+THUNDERID_CHART=oci://ghcr.io/thunder-id/helm-charts/thunderid
+THUNDERID_VERSION=1.1.2
+TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
+
+envval() { grep -E "^$1=" "$ROOT/.env" | head -1 | cut -d= -f2-; }
+
+render() { # render <template> <out>: fill {{KEYS}} from .env; fail on missing keys
+  python3 - "$1" "$2" <<'PY'
+import re, sys
+env = dict(l.strip().split("=", 1) for l in open(".env") if "=" in l and not l.startswith("#"))
+t = open(sys.argv[1]).read()
+missing = sorted({k for k in re.findall(r"\{\{([A-Z_]+)\}\}", t) if not env.get(k)})
+if missing: sys.exit(f"missing in .env: {missing}")
+open(sys.argv[2], "w").write(re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: env[m.group(1)], t))
+PY
+}
+
+namespace() { $K apply -f infra/k8s/clinic/namespace.yaml >/dev/null; echo "✓ namespace $NS"; }
+
+thunderid() {
+  namespace
+  # Admin password and bootstrap (contains synthetic users' passwords) come from .env, never from git.
+  $K -n $NS create secret generic thunderid-admin --from-literal=password="$(envval THUNDERID_ADMIN_PASSWORD)" \
+    --dry-run=client -o yaml | $K apply -f - >/dev/null
+  render infra/thunderid/clinic-resources.yaml.tmpl "$TMP/50-clinic.yaml"
+  $K -n $NS create configmap thunderid-clinic-bootstrap --from-file=50-clinic.yaml="$TMP/50-clinic.yaml" \
+    --dry-run=client -o yaml | $K apply -f - >/dev/null
+  helm --kube-context $CTX upgrade --install thunderid "$THUNDERID_CHART" --version "$THUNDERID_VERSION" \
+    -n $NS -f infra/k8s/clinic/thunderid-values.yaml --wait --timeout 10m >/dev/null
+  $K apply -f infra/k8s/clinic/thunderid-httproute.yaml >/dev/null
+  for _ in $(seq 1 30); do
+    curl -sf -o /dev/null http://idp.clinic.localhost:8080/.well-known/openid-configuration && { echo "✓ ThunderID $THUNDERID_VERSION: http://idp.clinic.localhost:8080/console"; return; }
+    sleep 2
+  done
+  echo "✗ ThunderID not reachable on http://idp.clinic.localhost:8080"; return 1
+}
+
+status() { $K -n $NS get pods,svc,httproute; }
+
+case "${1:-all}" in
+  all) thunderid ;;
+  thunderid) thunderid ;;
+  status) status ;;
+  *) sed -n '2,4p' "$0"; exit 2 ;;
+esac

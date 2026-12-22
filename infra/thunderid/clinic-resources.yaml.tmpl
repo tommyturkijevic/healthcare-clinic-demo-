@@ -1,0 +1,153 @@
+# ThunderID 1.1.2 declarative resources for the healthcare clinic demo (trust domain 1: clinicians, SPA, OBO).
+# Rendered by infra/k8s/deploy.sh (placeholders from .env) into the ConfigMap thunderid-clinic-bootstrap and
+# imported by the chart's setup job. Synthetic people only.
+
+# --- resource server: the clinic API (Act 1 patient list, Act 5 draft notes) ---------------------------------
+resource_type: resource_server
+id: clinic-api-rs
+name: Clinic API
+description: Clinic API (patient list, draft clinical notes). Access-token audience.
+identifier: http://clinic.localhost/api
+ouHandle: default
+delimiter: ":"
+resources:
+  - name: Patients
+    handle: patients
+    actions:
+      - { name: Read, handle: read, description: Search and read synthetic patients }
+  - name: Notes
+    handle: notes
+    actions:
+      - { name: Draft, handle: draft, description: Write a DRAFT clinical note (never final) }
+---
+# --- clinician sign-in flow (English labels; credentials -> authorization -> assertion) -------------------
+# Own flow: public-sector-demo found the default login page showed untranslated keys in 1.1.1.
+resource_type: flow
+id: 019f0000-c11c-7000-8000-0000000c1001
+name: Clinician sign-in
+handle: clinician-signin-flow
+flowType: AUTHENTICATION
+nodes:
+  - id: start
+    type: START
+    onSuccess: prompt_credentials
+  - id: prompt_credentials
+    type: PROMPT
+    meta:
+      components:
+        - { align: center, type: TEXT, id: heading, label: "Sign in to the Clinic", variant: HEADING_1 }
+        - { align: center, type: TEXT, id: sub, label: "Demo clinic · synthetic patients only", variant: BODY_2 }
+        - type: BLOCK
+          id: block_credentials
+          components:
+            - { id: input_username, ref: username, type: TEXT_INPUT, label: "Username", required: true, placeholder: "e.g. lind" }
+            - { id: input_password, ref: password, type: PASSWORD_INPUT, label: "Password", required: true, placeholder: "Password" }
+            - { type: ACTION, id: action_submit, label: "Sign in", variant: PRIMARY, eventType: SUBMIT }
+    prompts:
+      - inputs:
+          - { ref: input_username, identifier: username, type: TEXT_INPUT, required: true }
+          - { ref: input_password, identifier: password, type: PASSWORD_INPUT, required: true }
+        action: { ref: action_submit, nextNode: basic_auth }
+  - id: basic_auth
+    type: TASK_EXECUTION
+    executor: { name: CredentialsAuthExecutor }
+    onSuccess: authorization
+    onIncomplete: prompt_credentials
+  - id: authorization
+    type: TASK_EXECUTION
+    executor: { name: AuthorizationExecutor }
+    onSuccess: auth_assert
+  - id: auth_assert
+    type: TASK_EXECUTION
+    executor: { name: AuthAssertExecutor }
+    onSuccess: end
+  - id: end
+    type: END
+---
+# --- clinicians -----------------------------------------------------------------------------------------
+resource_type: user
+id: clinic-dr-lind
+type: Person
+ouHandle: default
+attributes: { username: "{{DR_LIND_USERNAME}}", sub: "{{DR_LIND_USERNAME}}", email: lind@clinic.example, name: Dr. Lind, given_name: Dr., family_name: Lind }
+credentials: { password: "{{DR_LIND_PASSWORD}}" }
+---
+# Second clinician WITHOUT notes:draft: the Act 5 negative test (an OBO token for her cannot write notes).
+resource_type: user
+id: clinic-nurse-kim
+type: Person
+ouHandle: default
+attributes: { username: "{{NURSE_KIM_USERNAME}}", sub: "{{NURSE_KIM_USERNAME}}", email: kim@clinic.example, name: Nurse Kim, given_name: Nurse, family_name: Kim }
+credentials: { password: "{{NURSE_KIM_PASSWORD}}" }
+---
+resource_type: group
+id: clinic-physicians
+name: Physicians
+description: Physicians (may draft clinical notes)
+ouHandle: default
+members:
+  - { id: clinic-dr-lind, type: user }
+---
+resource_type: group
+id: clinic-nurses
+name: Nurses
+description: Nurses (read only)
+ouHandle: default
+members:
+  - { id: clinic-nurse-kim, type: user }
+---
+resource_type: role
+id: clinic-role-physician
+name: Physician
+description: Read patients and draft clinical notes
+ouHandle: default
+permissions:
+  - resourceServerId: clinic-api-rs
+    permissions: [patients:read, notes:draft]
+assignments:
+  - { id: clinic-physicians, type: group }
+---
+resource_type: role
+id: clinic-role-nurse
+name: Nurse
+description: Read patients only
+ouHandle: default
+permissions:
+  - resourceServerId: clinic-api-rs
+    permissions: [patients:read]
+assignments:
+  - { id: clinic-nurses, type: group }
+---
+# --- the clinic SPA (public client, authorization code + PKCE) ------------------------------------------------
+resource_type: application
+id: clinic-spa
+name: Clinic
+description: Clinic SPA (React + Vite, @thunderid/react)
+type: browser
+ouHandle: default
+url: http://localhost:5175
+logoUrl: "emoji:🩺"
+authFlowHandle: clinician-signin-flow
+allowedUserTypes: [Person]
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: clinic-spa
+      redirectUris: [http://localhost:5175/callback, http://localhost:5175/, http://clinic.localhost:8080/callback, http://clinic.localhost:8080/]
+      postLogoutRedirectUris: [http://localhost:5175/, http://clinic.localhost:8080/]
+      grantTypes: [authorization_code, refresh_token]
+      responseTypes: [code]
+      pkceRequired: true
+      publicClient: true
+      tokenEndpointAuthMethod: none
+      token:
+        accessToken:
+          userConfig: { validityPeriod: 3600, attributes: [name, username, roles, groups] }
+        idToken:
+          validityPeriod: 3600
+          userAttributes: [name, username, roles, groups]
+---
+resource_type: server_config
+name: cors
+value:
+  allowedOrigins: [http://localhost:5175, http://clinic.localhost:8080]

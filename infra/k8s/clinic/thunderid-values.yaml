@@ -1,0 +1,43 @@
+# Official chart oci://ghcr.io/thunder-id/helm-charts/thunderid 1.1.2, namespace clinic.
+# Modelled on AMP's own Thunder (SQLite, HTTP only, exposed via AMP's gateway-default on :8080).
+fullnameOverride: thunderid
+deployment:
+  replicaCount: 1
+  image:
+    tag: "1.1.2"
+  securityContext:
+    readOnlyRootFilesystem: false
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { cpu: "1", memory: 384Mi }
+hpa: { enabled: false }
+pdb: { minAvailable: 0 }
+ingress: { enabled: false }
+persistence: { enabled: true, size: 1Gi }
+configuration:
+  server:
+    httpOnly: true
+    publicUrl: "http://idp.clinic.localhost:8080"
+  gateClient:
+    hostname: idp.clinic.localhost
+    port: 8080
+    scheme: http
+  jwt:
+    issuer: "http://idp.clinic.localhost:8080"
+  cache: { disabled: false }
+  passkey:
+    allowedOrigins: ["http://idp.clinic.localhost:8080"]
+  database:
+    config: { type: sqlite }
+    runtime_transient: { type: sqlite }
+    entity: { type: sqlite }
+    runtime_persistent: { type: sqlite }
+setup:
+  enabled: true
+  admin:
+    username: admin
+    passwordRef: { name: thunderid-admin, key: password }
+bootstrap:
+  configMap:
+    name: thunderid-clinic-bootstrap
+    files: [50-clinic.yaml]
