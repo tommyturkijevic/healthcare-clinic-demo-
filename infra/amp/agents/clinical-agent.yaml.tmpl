@@ -1,0 +1,35 @@
+# Rendered by infra/amp/setup.sh agent (placeholders from .env) and applied with: amctl agent create -f
+apiVersion: agent-manager.wso2.com/v1alpha1
+kind: Agent
+spec:
+  name: clinical-agent
+  displayName: Clinical assistant
+  description: "Decision-support agent for the clinic demo (Synthea synthetic data only). Built by AMP from a Dockerfile (Ballerina 2201.14.1 / Java 25)."
+  agentType:
+    type: agent-api
+    subType: custom-api
+  provisioning:
+    type: internal
+    repository:
+      url: https://github.com/tommyturkijevic/healthcare-clinic-demo-
+      branch: {{GIT_BRANCH}}
+      appPath: /agents/clinical-agent
+      secretRef: github-clinic
+  build:
+    type: docker
+    docker:
+      dockerfilePath: /Dockerfile
+  inputInterface:
+    type: HTTP
+    port: 8000
+    basePath: /
+    schema:
+      path: /openapi.yaml
+  configurations:
+    env:
+      - { key: BAL_CONFIG_VAR_LLMMODEL, value: "{{OPENROUTER_MODEL}}" }
+  modelConfig:
+    - providerName: clinic-openrouter
+      environmentVariables:
+        - { key: url, name: BAL_CONFIG_VAR_LLMURL }
+        - { key: apikey, name: BAL_CONFIG_VAR_LLMAPIKEY }

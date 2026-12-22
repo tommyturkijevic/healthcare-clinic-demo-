@@ -91,11 +91,29 @@ EOF
   echo "✓ git secret $GIT_SECRET (re-created)"
 }
 
+agent() {
+  local a=clinical-agent branch; branch="$(git rev-parse --abbrev-ref HEAD)"
+  if api "/orgs/{org}/projects/$PROJECT/agents/$a" >/dev/null 2>&1; then
+    local head; head="$(git ls-remote origin "refs/heads/$branch" | cut -c1-40)"
+    "$A" agent build create "$a" --project "$PROJECT" --commit "$head" >/dev/null
+    echo "✓ agent $a: build from ${head:0:7} ($branch) started"; return
+  fi
+  GIT_BRANCH="$branch" python3 - "infra/amp/agents/$a.yaml.tmpl" "$TMP/$a.yaml" <<'PY'
+import os, re, sys
+env = dict(l.strip().split("=", 1) for l in open(".env") if "=" in l and not l.startswith("#"))
+env["GIT_BRANCH"] = os.environ["GIT_BRANCH"]
+open(sys.argv[2], "w").write(re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: env[m.group(1)], open(sys.argv[1]).read()))
+PY
+  "$A" agent create -f "$TMP/$a.yaml" --project "$PROJECT" >/dev/null; rm -f "$TMP/$a.yaml"
+  echo "✓ agent $a created (build from $branch started)"
+}
+
 case "${1:-all}" in
   login) login ;;
   project) login; project ;;
   provider) login; provider ;;
   gitsecret) login; gitsecret ;;
+  agent) login; agent ;;
   all) login; project; provider; gitsecret ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|all]"; exit 2 ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|all]"; exit 2 ;;
 esac
