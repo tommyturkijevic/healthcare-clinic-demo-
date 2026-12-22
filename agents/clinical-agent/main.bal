@@ -1,11 +1,12 @@
 // Clinical agent (Act 2): decision support over synthetic FHIR data. Built and deployed by Agent Manager.
-//   LLM   -> AMP AI Gateway (per-agent proxy, OpenRouter provider) via the loopback relay (llm_relay.bal)
+//   LLM   -> AMP AI Gateway (per-agent proxy, OpenRouter provider) via the loopback relay (llm_relay.bal),
+//            ballerinax/ai.openai provider (OpenAI-compatible; ai.openrouter 1.0.3 breaks tool calling)
 //   tools -> AMP MCP proxy "clinic-fhir" with the agent's AgentID (fhir_tools.bal)
 // Synthetic data only (Synthea + Skatteverket test personnummer).
 import ballerina/ai;
 import ballerina/http;
 import ballerina/log;
-import ballerinax/ai.openrouter;
+import ballerinax/ai.openai;
 import ballerinax/amp as _;  // traces to Agent Manager (configured by entrypoint.sh)
 
 configurable int port = 8000;
@@ -45,8 +46,10 @@ isolated function clinicalAgent() returns ai:Agent|error {
             return a;
         }
     }
-    ai:ModelProvider model = check new openrouter:ModelProvider(llmApiKey, modelType = llmModel,
-        serviceUrl = string `http://127.0.0.1:${llmRelayPort}`, httpVersion = http:HTTP_1_1);
+    // ai.openai, not ai.openrouter (tool calling is broken in 1.0.3). The relay sets the real OpenRouter model
+    // (llmModel); GPT_4O_MINI here only satisfies the provider's model enum. See llm_relay.bal.
+    ai:ModelProvider model = check new openai:ModelProvider(llmApiKey, openai:GPT_4O_MINI,
+        serviceUrl = string `http://127.0.0.1:${llmRelayPort}`, maxTokens = 1500, httpVersion = http:HTTP_1_1);
     ai:ToolConfig[] tools = check fhirToolConfigs();
     ai:Agent a = check new ({
         systemPrompt: {role: "Clinical decision-support assistant", instructions: INSTRUCTIONS},

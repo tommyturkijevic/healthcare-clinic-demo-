@@ -439,18 +439,23 @@ modules = [
 
 [[package]]
 org = "ballerinax"
-name = "ai.openrouter"
-version = "1.0.3"
+name = "ai.openai"
+version = "1.6.0"
 dependencies = [
 	{org = "ballerina", name = "ai"},
 	{org = "ballerina", name = "constraint"},
 	{org = "ballerina", name = "http"},
 	{org = "ballerina", name = "jballerina.java"},
 	{org = "ballerina", name = "lang.array"},
-	{org = "ballerinax", name = "openrouter"}
+	{org = "ballerina", name = "lang.runtime"},
+	{org = "ballerina", name = "log"},
+	{org = "ballerina", name = "time"},
+	{org = "ballerinax", name = "openai.chat"},
+	{org = "ballerinax", name = "openai.embeddings"},
+	{org = "ballerinax", name = "openai.responses"}
 ]
 modules = [
-	{org = "ballerinax", packageName = "ai.openrouter", moduleName = "ai.openrouter"}
+	{org = "ballerinax", packageName = "ai.openai", moduleName = "ai.openai"}
 ]
 
 [[package]]
@@ -470,13 +475,39 @@ modules = [
 
 [[package]]
 org = "ballerinax"
-name = "openrouter"
-version = "1.1.0"
+name = "openai.chat"
+version = "5.0.0"
 dependencies = [
 	{org = "ballerina", name = "constraint"},
 	{org = "ballerina", name = "data.jsondata"},
 	{org = "ballerina", name = "http"},
 	{org = "ballerina", name = "log"},
+	{org = "ballerina", name = "os"},
+	{org = "ballerina", name = "url"},
+	{org = "ballerinai", name = "observe"}
+]
+
+[[package]]
+org = "ballerinax"
+name = "openai.embeddings"
+version = "1.1.0"
+dependencies = [
+	{org = "ballerina", name = "constraint"},
+	{org = "ballerina", name = "http"},
+	{org = "ballerina", name = "url"},
+	{org = "ballerinai", name = "observe"}
+]
+
+[[package]]
+org = "ballerinax"
+name = "openai.responses"
+version = "1.0.0"
+dependencies = [
+	{org = "ballerina", name = "constraint"},
+	{org = "ballerina", name = "data.jsondata"},
+	{org = "ballerina", name = "http"},
+	{org = "ballerina", name = "log"},
+	{org = "ballerina", name = "os"},
 	{org = "ballerina", name = "url"},
 	{org = "ballerinai", name = "observe"}
 ]
@@ -493,7 +524,7 @@ dependencies = [
 	{org = "ballerina", name = "os"},
 	{org = "ballerina", name = "otel"},
 	{org = "ballerinai", name = "observe"},
-	{org = "ballerinax", name = "ai.openrouter"},
+	{org = "ballerinax", name = "ai.openai"},
 	{org = "ballerinax", name = "amp"}
 ]
 modules = [
