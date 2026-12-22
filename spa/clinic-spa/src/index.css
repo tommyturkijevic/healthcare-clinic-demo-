@@ -8,7 +8,7 @@ body { margin: 0; }
 header { display: flex; justify-content: space-between; align-items: center; padding: .75rem 1.5rem; background: #fff; border-bottom: 1px solid #e3e7ee; }
 .brand { font-weight: 600; font-size: 1.1rem; }
 .who { display: flex; gap: 1rem; align-items: center; }
-main { flex: 1; display: grid; grid-template-columns: minmax(0, 2fr) minmax(300px, 1fr); gap: 1rem; padding: 1.5rem; align-content: start; }
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(360px, 1fr); gap: 1rem; padding: 1.5rem; align-content: start; }
 .card { background: #fff; border: 1px solid #e3e7ee; border-radius: 10px; padding: 1rem 1.25rem; }
 .card h2 { margin: 0 0 .5rem; font-size: 1.05rem; }
 dl { display: grid; grid-template-columns: max-content 1fr; gap: .35rem 1rem; margin: 0; }
@@ -26,3 +26,21 @@ th { position: sticky; top: 0; background: #f8f9fb; color: #6b7385; font-weight:
 .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .85rem; }
 .small { font-size: .8rem; margin-top: .5rem; }
 @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.side { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: #f5f8ff; }
+tr.selected, tr.selected:hover { background: #e8f0fe; }
+.badge { font-size: .72rem; padding: .1rem .5rem; border-radius: 999px; background: #eef4ff; color: #2952cc; border: 1px solid #cfdcff; }
+.quick button, .ask button { font: inherit; border: 0; border-radius: 6px; padding: .45rem .8rem; background: #1a73e8; color: #fff; cursor: pointer; }
+.quick button:disabled, .ask button:disabled { background: #b8c4d6; cursor: default; }
+.turns { margin: .75rem 0; max-height: 46vh; overflow: auto; display: flex; flex-direction: column; gap: .5rem; }
+.turn { border-radius: 8px; padding: .5rem .75rem; font-size: .9rem; }
+.turn p { margin: .2rem 0; }
+.turn.user { align-self: flex-end; background: #1a73e8; color: #fff; max-width: 85%; }
+.turn.agent { background: #f4f6fa; border: 1px solid #e6e9ef; }
+.turn.error { background: #fff4f2; border-color: #f3c7c0; color: #b42318; }
+.turn.thinking { color: #6b7385; font-style: italic; }
+.md h4 { margin: .5rem 0 .25rem; font-size: .92rem; }
+.md ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
+.ask { display: flex; gap: .5rem; }
+.ask input { flex: 1; border: 1px solid #d0d5dd; border-radius: 6px; padding: .45rem .6rem; font: inherit; }

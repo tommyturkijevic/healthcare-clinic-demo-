@@ -1,9 +1,12 @@
 // Clinic FHIR facade: the only clinic API the browser (and later the agent's OBO call) talks to.
 // Every data call needs a ThunderID access token for the clinic API audience; scopes are checked per resource.
 //   GET /patients            patients:read   Act 1 patient list (synthetic Synthea cohort in HAPI)
+//   POST /agent/chat         patients:read   Act 2: ask the clinical agent (AMP). The agent's AMP API key stays here,
+//                                            never in the browser. (Phase 5: the clinician's OBO token is added here.)
 //   (Phase 5) POST /notes    notes:draft     draft clinical note, OBO token only
 // HAPI is in-cluster only; this service never exposes it directly. Synthetic data only.
 import ballerina/http;
+import ballerina/jwt;
 import ballerina/log;
 
 configurable int port = 8080;
@@ -11,12 +14,18 @@ configurable string hapiUrl = "http://hapi-fhir:8080/fhir";
 configurable string issuer = "http://idp.clinic.localhost:8080";
 configurable string audience = "http://clinic.localhost/api";
 configurable string jwksUrl = "http://thunderid-service:8090/oauth2/jwks";
+// The clinical agent's endpoint on AMP's agent gateway, in-cluster (same route as http://default-default.am-gateway.localhost:19080).
+configurable string agentUrl = "http://gateway-default.openchoreo-data-plane.svc.cluster.local:19080";
+configurable string agentHost = "default-default.am-gateway.localhost";
+configurable string agentApiKey = "";   // BAL_CONFIG_VAR_AGENTAPIKEY from secret clinic-agent-key
 configurable string[] allowedOrigins = ["http://localhost:5175", "http://clinic.localhost:8080"];
 
 const PNR_SYSTEM = "http://electronichealth.se/identifier/personnummer";
 const MRN_SYSTEM = "http://clinic.example/mrn";
 
 final http:Client hapi = check new (hapiUrl, timeout = 30);
+
+final http:Client agent = check new (agentUrl, timeout = 150, httpVersion = http:HTTP_1_1);
 
 final http:JwtValidatorConfig & readonly jwtValidator = {
     issuer,
@@ -39,6 +48,15 @@ type FhirPatient record {
 type BundleEntry record {json 'resource;};
 type Bundle record {BundleEntry[] entry = [];};
 
+public type AgentQuestion record {|
+    string message;
+    string sessionId?;
+|};
+
+public type AgentAnswer record {|
+    string reply;
+|};
+
 public type PatientSummary record {|
     string id;
     string name;
@@ -49,7 +67,7 @@ public type PatientSummary record {|
 |};
 
 @http:ServiceConfig {
-    cors: {allowOrigins: allowedOrigins, allowHeaders: ["Authorization", "Content-Type"], allowMethods: ["GET", "POST"]}
+    cors: {allowOrigins: allowedOrigins, allowHeaders: ["Authorization", "Content-Type"], allowMethods: ["GET", "POST"], maxAge: 600}
 }
 service / on new http:Listener(port) {
 
@@ -77,6 +95,36 @@ service / on new http:Listener(port) {
             return {body: {message: "patient search failed"}};
         }
     }
+
+    @http:ResourceConfig {auth: [{jwtValidatorConfig: jwtValidator, scopes: ["patients:read"]}]}
+    resource function post agent/chat(@http:Header string authorization, AgentQuestion q)
+            returns AgentAnswer|http:InternalServerError {
+        do {
+            return check askAgent(q, check subjectOf(authorization));
+        } on fail error e {
+            log:printError("agent call failed", 'error = e);
+            return {body: {message: "The clinical assistant is not available right now."}};
+        }
+    }
+}
+
+// The JWT was already validated by the listener; only its subject is read here.
+isolated function subjectOf(string authorization) returns string|error {
+    string token = authorization.startsWith("Bearer ") ? authorization.substring(7) : authorization;
+    [jwt:Header, jwt:Payload] [_, payload] = check jwt:decode(token);
+    return payload.sub ?: "unknown";
+}
+
+isolated function askAgent(AgentQuestion q, string user) returns AgentAnswer|error {
+    // One conversation per clinician and SPA session; never shared between users.
+    string sessionId = user + ":" + (q.sessionId ?: "default");
+    http:Response res = check agent->post("/clinical-agent/chat", {message: q.message, sessionId},
+        {"Host": agentHost, "X-API-Key": agentApiKey});
+    json body = check res.getJsonPayload();
+    if res.statusCode >= 300 {
+        return error(string `agent returned ${res.statusCode}`);
+    }
+    return check body.cloneWithType();
 }
 
 function summarize(FhirPatient p) returns PatientSummary {

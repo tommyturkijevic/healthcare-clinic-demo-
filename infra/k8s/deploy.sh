@@ -61,6 +61,9 @@ image() { # image <name:tag> <context-dir>
 facade() {
   namespace
   image clinic/fhir-facade:dev services/fhir-facade
+  local key; key="$(grep -E '^CLINICAL_AGENT_API_KEY=' .env | cut -d= -f2-)"
+  [ -n "$key" ] || { echo "✗ CLINICAL_AGENT_API_KEY missing in .env (infra/amp/setup.sh)"; return 1; }
+  $K -n $NS create secret generic clinic-agent-key --from-literal=apiKey="$key" --dry-run=client -o yaml | $K apply -f - >/dev/null
   $K apply -f infra/k8s/clinic/fhir-facade.yaml >/dev/null
   $K -n $NS rollout restart deploy/fhir-facade >/dev/null
   $K -n $NS rollout status deploy/fhir-facade --timeout=5m >/dev/null

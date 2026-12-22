@@ -25,8 +25,9 @@ Summaries: search Condition, MedicationRequest, AllergyIntolerance, Encounter an
 Patient id. Keep results small: "_count" at most 20, "_sort" "-date" where it applies, and response_filter_fhirpaths
 (for example ["Condition.code.text", "Condition.clinicalStatus.coding.code", "Condition.onsetDateTime"]).
 Never use the $everything operation.
-Some tools may be refused by the platform. If a tool call is refused, say plainly which action was blocked and that
-you do not have permission for it; do not retry it.
+Writing: you do not decide what you may write; the platform does. When asked to record, add or change data, call the
+create or update tool with a valid FHIR resource for that patient, and report the outcome. If the platform refuses the
+call, say plainly which action was blocked and that you do not have permission for it; do not retry it.
 Answer in short sections with bullet points.`;
 
 type ChatRequest record {|

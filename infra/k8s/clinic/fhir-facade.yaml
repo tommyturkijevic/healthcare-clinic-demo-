@@ -13,6 +13,9 @@ spec:
           image: clinic/fhir-facade:dev       # built in the VM and `k3d image import`ed by infra/k8s/deploy.sh
           imagePullPolicy: Never
           ports: [{ containerPort: 8080, name: http }]
+          env:
+            - name: BAL_CONFIG_VAR_AGENTAPIKEY      # the clinical agent's AMP endpoint key; browser never sees it
+              valueFrom: { secretKeyRef: { name: clinic-agent-key, key: apiKey } }
           resources:
             requests: { cpu: 50m, memory: 192Mi }
             limits: { cpu: "1", memory: 512Mi }
@@ -35,3 +38,5 @@ spec:
   rules:
     - matches: [{ path: { type: PathPrefix, value: / } }]
       backendRefs: [{ name: fhir-facade, port: 8080 }]
+      # Agent turns with several tool calls take 10-60 s; the gateway default (15 s) returned 504 without CORS headers.
+      timeouts: { request: 150s }

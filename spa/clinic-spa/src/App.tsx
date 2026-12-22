@@ -1,6 +1,7 @@
 import { SignedIn, SignedOut, SignInButton, SignOutButton, useThunderID } from "@thunderid/react";
 import { useEffect, useState } from "react";
 import { loadConfig } from "./config";
+import { Assistant, type SelectedPatient } from "./Assistant";
 
 type Claims = { sub?: string; name?: string; username?: string; roles?: string[]; scope?: string; aud?: string | string[]; iss?: string; exp?: number };
 
@@ -12,7 +13,7 @@ function decode(token: string): Claims {
 type Patient = { id: string; name: string; gender?: string; birthDate?: string; mrn?: string; personnummer?: string };
 
 // Patient list via the clinic FHIR facade (ThunderID token, patients:read). The browser never talks to HAPI.
-function Patients({ getAccessToken }: { getAccessToken: () => Promise<string> }) {
+function Patients({ getAccessToken, selected, onSelect }: { getAccessToken: () => Promise<string>; selected: SelectedPatient; onSelect: (p: SelectedPatient) => void }) {
   const [patients, setPatients] = useState<Patient[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState("");
@@ -48,7 +49,7 @@ function Patients({ getAccessToken }: { getAccessToken: () => Promise<string> })
             <thead><tr><th>Name</th><th>Born</th><th>Sex</th><th>MRN</th><th>Personnummer</th></tr></thead>
             <tbody>
               {patients.map((p) => (
-                <tr key={p.id}>
+                <tr key={p.id} className={selected?.id === p.id ? "selected" : ""} onClick={() => onSelect({ id: p.id, name: p.name })} data-testid="patient-row">
                   <td>{p.name}</td><td>{p.birthDate ?? "—"}</td><td>{p.gender ?? "—"}</td>
                   <td className="mono">{p.mrn ?? "—"}</td><td className="mono">{p.personnummer ?? "—"}</td>
                 </tr>
@@ -71,6 +72,7 @@ function Shell() {
     getAccessToken().then((t) => setClaims(decode(t)), (e) => setError(String(e)));
   }, [getAccessToken]);
 
+  const [selected, setSelected] = useState<SelectedPatient>(null);
   const scopes = (claims?.scope ?? "").split(" ").filter((s) => s.includes(":"));
   return (
     <div className="shell">
@@ -82,8 +84,10 @@ function Shell() {
         </div>
       </header>
       <main>
-        <Patients getAccessToken={getAccessToken} />
-        <section className="card">
+        <Patients getAccessToken={getAccessToken} selected={selected} onSelect={setSelected} />
+        <div className="side">
+        <Assistant patient={selected} getAccessToken={getAccessToken} />
+        <section className="card" data-testid="access-card">
           <h2>Your access</h2>
           {error && <p className="error">{error}</p>}
           <dl>
@@ -94,6 +98,7 @@ function Shell() {
             <dt>Issuer</dt><dd>{claims?.iss ?? "—"}</dd>
           </dl>
         </section>
+        </div>
       </main>
       <footer>Demo · synthetic data only · identity by ThunderID</footer>
     </div>

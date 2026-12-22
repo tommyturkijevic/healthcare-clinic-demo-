@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|all]
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
 #   * never delete and recreate an LLM provider (orphan route on the gateway)
@@ -110,6 +110,15 @@ PY
   echo "✓ agent $a created (build from $branch started)"
 }
 
+# Agent endpoint timeout: AMP generates the agent's RestApi with resilience.timeout 30s, and a summary with several
+# tool calls can take longer (the gateway then closes the connection with an empty reply while the agent finishes).
+# AMP 1.0.0 exposes the per-agent setting through deploy-settings (1-3600 s).
+settings() {
+  printf '{"environmentName":"default","resilienceTimeoutSeconds":120}' > "$TMP/ds.json"
+  api -X PUT "/orgs/{org}/projects/$PROJECT/agents/clinical-agent/deploy-settings" --input "$TMP/ds.json" >/dev/null
+  echo "✓ clinical-agent endpoint timeout 120 s"
+}
+
 # --- MCP proxy "clinic-fhir" (Phase 3) -------------------------------------------------------------------------
 # * AMP refuses MCP upstreams that resolve to private IPs (ssrf.ValidateURL, no switch), in-cluster Services too.
 #   It checks only at registration/update, inside amp-api, and never dials the upstream; the gateway resolves the
@@ -199,6 +208,7 @@ case "${1:-all}" in
   agent) login; agent ;;
   agentkey) login; agentkey ;;
   mcp) login; mcp ;;
-  all) login; project; provider; agent; mcp ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|all]"; exit 2 ;;
+  settings) login; settings ;;
+  all) login; project; provider; agent; mcp; settings ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|all]"; exit 2 ;;
 esac
