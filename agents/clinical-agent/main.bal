@@ -6,6 +6,7 @@
 import ballerina/ai;
 import ballerina/http;
 import ballerina/log;
+import ballerina/time;
 import ballerinax/ai.openai;
 import ballerinax/amp as _;  // traces to Agent Manager (configured by entrypoint.sh)
 
@@ -83,8 +84,11 @@ service / on new http:Listener(port) {
         do {
             ai:Agent agent = check clinicalAgent();
             string? pid = req.patientId;
+            // Today's date lets the model turn a birth year into an age (it has no clock of its own).
+            string today = time:utcToString(time:utcNow()).substring(0, 10);
             string query = pid is string && pid.matches(re `[A-Za-z0-9\-.]{1,64}`)
-                ? string `Patient in context: Patient/${pid}.${"\n"}${req.message}` : req.message;
+                ? string `Today is ${today}. Patient in context: Patient/${pid}.${"\n"}${req.message}`
+                : string `Today is ${today}.${"\n"}${req.message}`;
             string reply = check agent.run(query, sessionId = req.sessionId ?: "default");
             return {reply};
         } on fail error e {
