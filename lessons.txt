@@ -188,3 +188,25 @@ Fix / rule:    Describe formats in words ([NAME_…]) and say when not to use th
 What happened: `set -- $P` in a test put three values into $1, so the test sent no patient id and I chased a
                "garbled masking" bug that was my own harness.
 Fix / rule:    Drive multi-value test inputs from Python (or use arrays), and print the exact request sent.
+
+[2026-12-22] [Phase 5] One bad resource fails a whole declarative bootstrap
+What happened: ThunderID's setup job imports the template on install only and exits on the first schema error
+               (agent attribute modelProvider: openrouter is not in the enum). The pod was gone before I read its log.
+Fix / rule:    Validate against the product's own default schemas (01-default-resources.yaml) before installing, and
+               tail the setup job's log while it runs.
+
+[2026-12-22] [Phase 5] zsh again: a command in a variable does not run
+What happened: K="kubectl ..."; $K delete pvc ... did nothing in zsh ("command not found"), so the old ThunderID DB
+               survived the reinstall and the setup job failed for a different reason than the real one.
+Fix / rule:    Never put commands in strings in interactive one-liners; use functions or full commands. Check that a
+               cleanup actually happened before the next step.
+
+[2026-12-22] [Phase 5] Test the documented limit, not just the happy path
+What happened: ThunderID's guide says OBO scopes are bounded by the agent's role. In 1.1.2 they are not: the agent
+               could get patients:read for Dr. Lind though its role only has notes:draft.
+Fix / rule:    Resource servers enforce what they need (actor + scope); the IdP's narrowing is a second line only.
+
+[2026-12-22] [Phase 5] Read-after-write through a search can lie
+What happened: a draft written a second earlier was missing from the list: HAPI reuses identical search results
+               for 60 s.
+Fix / rule:    Send Cache-Control: no-cache on searches that must see fresh writes.

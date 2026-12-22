@@ -72,3 +72,20 @@ tools/phase4/verify.sh [--token-test]               # proves Acts 3 and 4; resto
   recognition). Re-run it after reloading Synthea data.
 - `verify.sh` turns on payload logging (`log-message`) for its duration: the gateway log then holds synthetic
   prompts. It switches it off on exit.
+
+## On-behalf-of draft notes (Phase 5, Act 5)
+
+```bash
+infra/k8s/deploy.sh thunderid      # ThunderID with the clinical agent's identity (template; bootstrap runs on install)
+infra/k8s/deploy.sh agentnet       # one NetworkPolicy: agent namespace -> clinic API :8080
+infra/k8s/deploy.sh facade         # clinic API with POST/GET /notes
+infra/amp/setup.sh agentenv        # agent env: LLM model + ThunderID client secret (sensitive)
+python3 tools/phase5/verify.py     # exchange matrix, /notes rules, Lind vs Kim through the agent; cleans up its drafts
+demorun/reset-notes.sh             # remove the agent's drafts before a recording
+```
+
+- `CLINIC_AGENT_OBO_SECRET` in `.env` is generated once; it is the agent's client secret in ThunderID and in Agent
+  Manager (sensitive env var). Changing it means re-running `deploy.sh thunderid` (reinstall) and `setup.sh agentenv`.
+- Adding resources to the ThunderID template needs a reinstall: `helm uninstall thunderid`, delete the PVCs
+  `thunderid-certs-pvc`, `thunderid-database-pvc`, `thunderid-secrets-pvc` (never `hapi-data`), then `deploy.sh thunderid`.
+  Signed-in sessions end; the clinic API and the agent fetch the new keys.

@@ -26,8 +26,11 @@ default `admin`/`admin`. Takes about 5–6 minutes; agent turns vary (typically 
 | Act 2 | "Summarize" → agent built and deployed by Agent Manager, LLM via the AI Gateway, FHIR via the MCP proxy with the AgentID (read-only). Then a write request → the agent calls `create`, the MCP proxy refuses it (403) |
 | Act 3 | The name in the request is masked before OpenRouter and restored in the answer; FHIR data reaches the model without identity; the decision-support rule is added by the gateway |
 | Act 4 | An opioid prescribing request and a prompt injection are refused at the gateway (422, nothing sent to the model); the token rate limit is mentioned |
+| Act 5 | "Draft a note" → the agent exchanges Dr. Lind's token at ThunderID (RFC 8693, actor = agent, scope notes:draft) and stores a draft DocumentReference through the clinic API; the Draft notes card shows it |
 | Agent Manager | Agent overview, LLM configuration with its four guardrails, tool configuration, AgentID and its read-only role, the Clinic FHIR MCP server and its tool scopes, traces of the run just made |
-| Closing | What comes next (on-behalf-of writes, evaluations) |
+| Closing | What comes next (evaluations) |
 
 The notes are added to the page by `overlay.mjs` (caption card, highlight ring, chapter cards); edit the text in
 `demo.mjs`.
+
+Each run leaves one draft note. `demorun/reset-notes.sh` removes the agent's drafts before a recording.
