@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|monitors|all]
 #   guardrails [--token-limit N/DUR] [--log-payload]: Phase 4 policies on the agent's LLM route (no redeploy)
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
@@ -234,6 +234,28 @@ ENV_END
   echo "✓ clinical-agent env: LLM model, ThunderID client secret (sensitive)"
 }
 
+# Act 6: rule-based evaluation monitor (clinic-monitor.json). Continuous "clinic-session-checks" (every 5 min);
+# "--past N" (re)creates the one-off "clinic-last-session" over the last N minutes, which runs at once.
+monitors() {
+  local base="/orgs/{org}/projects/$PROJECT/agents/clinical-agent/monitors" past="" body
+  [ "${1:-}" = "--past" ] && past="${2:?minutes}"
+  if [ -z "$past" ]; then
+    body="$(python3 infra/amp/monitor_plan.py future)"
+    if api "$base/clinic-session-checks" >/dev/null 2>&1; then
+      echo "$body" | python3 -c "import sys,json;b=json.load(sys.stdin);print(json.dumps({k:b[k] for k in ('displayName','evaluators','intervalMinutes','samplingRate')}))" > "$TMP/mon.json"
+      api -X PATCH "$base/clinic-session-checks" --input "$TMP/mon.json" >/dev/null
+    else
+      echo "$body" > "$TMP/mon.json"; api -X POST "$base" --input "$TMP/mon.json" >/dev/null
+    fi
+    echo "✓ monitor clinic-session-checks: rule-based, every 5 min"
+  else
+    api -X DELETE "$base/clinic-last-session" >/dev/null 2>&1 || true
+    python3 infra/amp/monitor_plan.py past "$past" > "$TMP/mon.json"
+    api -X POST "$base" --input "$TMP/mon.json" >/dev/null
+    echo "✓ monitor clinic-last-session: last $past min of traces, running now"
+  fi
+}
+
 case "${1:-all}" in
   login) login ;;
   project) login; project ;;
@@ -245,6 +267,7 @@ case "${1:-all}" in
   settings) login; settings ;;
   guardrails) shift; login; guardrails "$@" ;;
   agentenv) login; agentenv ;;
-  all) login; project; provider; agent; agentenv; mcp; settings; guardrails ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|all]"; exit 2 ;;
+  monitors) shift; login; monitors "$@" ;;
+  all) login; project; provider; agent; agentenv; mcp; settings; guardrails ;;  # monitors: see RUNBOOK (eval runs blocked, Phase 6)
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|monitors|all]"; exit 2 ;;
 esac

@@ -1,0 +1,21 @@
+{
+  "_comment": [
+    "Phase 6 (Act 6): rule-based evaluation monitor on the clinical agent's traces (Agent Manager > agent > Evaluation).",
+    "Built-in evaluators only; no LLM judge (no OpenAI/Anthropic/Google/Groq/Mistral key; OpenRouter is not a supported",
+    "judge). setup.sh monitors creates it (continuous, every 5 min) and, with --past MINUTES, a one-off monitor over the",
+    "last MINUTES of traces (runs at once: used for the demo finale and verification). Synthetic data only."
+  ],
+  "displayName": "Clinic session checks",
+  "description": "Rule-based checks on every clinical-assistant turn: privacy hygiene of the answer, tool-step success (refused writes show here), loop length, latency and token use.",
+  "samplingRate": 1.0,
+  "evaluators": [
+    {"identifier": "content_safety", "displayName": "No masked labels in answers",
+     "config": {"case_sensitive": true,
+                "prohibited_patterns": ["\\[(NAME|EMAIL|PNR|MRN)_[0-9A-Za-z]{4}\\]"],
+                "prohibited_strings": ["BEGIN PRIVATE KEY", "access_token"]}},
+    {"identifier": "step_success_rate", "displayName": "Tool steps succeeded", "config": {"min_success_rate": 1.0}},
+    {"identifier": "iteration_efficiency", "displayName": "Agent loop length", "config": {"max_iterations": 6}},
+    {"identifier": "latency_performance", "displayName": "Answer within 60 s", "config": {"max_latency_ms": 60000}},
+    {"identifier": "token_efficiency", "displayName": "Tokens per turn", "config": {"max_tokens": 40000}}
+  ]
+}
