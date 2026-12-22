@@ -5,7 +5,9 @@
 #   * never delete and recreate an LLM provider (orphan route on the gateway)
 #   * provider PUT replaces the whole provider, needs `template`, skips the template's "Bearer " prefix, and only
 #     reaches the gateway after a new deployment (base=current)
-#   * OpenBao runs in dev mode: git secrets lose their value on a VM restart, so re-create them every run
+#   * the repo is PUBLIC (Tommy, 22 Dec): no git secret. A per-run ExternalSecret synced ~20-40 s after checkout started
+#     (ESO backlog in workflows-default), so private-repo builds failed with "could not read Username".
+#     `gitsecret` is kept only for a private fork. OpenBao runs in dev mode and loses git secrets on a VM restart.
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
@@ -114,6 +116,6 @@ case "${1:-all}" in
   provider) login; provider ;;
   gitsecret) login; gitsecret ;;
   agent) login; agent ;;
-  all) login; project; provider; gitsecret ;;
+  all) login; project; provider; agent ;;
   *) echo "usage: $0 [login|project|provider|gitsecret|agent|all]"; exit 2 ;;
 esac
