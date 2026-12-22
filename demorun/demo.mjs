@@ -333,8 +333,21 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
 }
 await restorePolicy();
 await page.bringToFront().catch(() => {});
+// What it was built with: products, licences, where it ran.
+const row = (name, what) => `<tr><td style="padding:5px 18px 5px 0;color:#f8fafc;font-weight:650;white-space:nowrap">${name}</td><td style="padding:5px 0;color:#cbd5e1">${what}</td></tr>`;
+await chapter(page, { kicker: "Built with", title: "100% open source, self-hosted",
+  body: `<table style="font-size:17px;border-collapse:collapse;margin:4px 0 18px;text-align:left">${[
+    row("Choreolabs Agent Manager 1.0", "agent build, deploy, AI Gateway, guardrails, MCP proxy, AgentID, traces, evaluation"),
+    row("ThunderID 1.1.2", "clinician sign-in (PKCE), roles, agent identity, on-behalf-of token exchange"),
+    row("Ballerina", "the clinical agent and the clinic API"),
+    row("HAPI FHIR", "the patient record (FHIR R4)"),
+    row("FHIR MCP server", "FHIR as MCP tools for the agent"),
+    row("Synthea", "50 synthetic patients"),
+    row("Kubernetes (k3d)", "everything above, on one laptop"),
+  ].join("")}</table>Every component is open source and ran <b>self-hosted</b> on this machine. The one outside call is the language model (gpt-4o-mini via OpenRouter), and Agent Manager's guardrails decide what reaches it.` },
+  14000 * Math.max(SPEED, 1));
 // The end card stays up for DEMO_HOLD seconds, then Chrome closes by itself.
 await chapter(page, { kicker: "End of demo", title: "Thank you",
-  body: "Synthetic data only · Choreolabs Agent Manager · ThunderID · HAPI FHIR · Ballerina" }, Number(process.env.DEMO_HOLD || 8) * 1000);
+  body: "Synthetic data only · 100% open source · self-hosted" }, Number(process.env.DEMO_HOLD || 8) * 1000);
 await browser.close();
 console.log("✓ demo finished");
