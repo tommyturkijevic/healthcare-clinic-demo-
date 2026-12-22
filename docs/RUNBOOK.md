@@ -57,3 +57,18 @@ demorun/run.sh                     # recorded walkthrough (visible Chrome, notes
 
 If public-sector-demo's `setup.sh mcp` runs after ours, it replaces amp-api's hostAliases list and drops our
 entry. Running proxies keep working; re-run `infra/amp/setup.sh mcp` before changing the clinic-fhir proxy.
+
+## Guardrails (Phase 4, Acts 3 and 4)
+
+```bash
+infra/amp/setup.sh guardrails                       # regex block, PII mask/restore, decision-support decorator, 300k tokens/h
+infra/amp/setup.sh guardrails --token-limit 4000/2m # demo the token limit (re-run without the flag afterwards)
+tools/phase4/verify.sh [--token-test]               # proves Acts 3 and 4; restores the normal guardrails when done
+```
+
+- Policies live on the clinical agent's own LLM route (`infra/amp/clinic-agent-guardrails.json`); a change is live on
+  the gateway at once, without rebuilding or redeploying the agent.
+- The NAME entity is generated from the cohort's names in HAPI each time `guardrails` runs (a stand-in for name
+  recognition). Re-run it after reloading Synthea data.
+- `verify.sh` turns on payload logging (`log-message`) for its duration: the gateway log then holds synthetic
+  prompts. It switches it off on exit.

@@ -164,3 +164,27 @@ Fix / rule:    When a helper's output goes into another API, read how that API c
 [2026-12-22] [Demo] Let an SPA finish its login callback before navigating
 What happened: the scripted AMP console tour navigated right after login and the console stayed on a loading screen.
 Fix / rule:    After an OIDC login in automation, wait for network idle on the landing page before deep links.
+
+[2026-12-22] [Phase 4] A gateway PII guardrail is not a privacy boundary for an agent loop by itself
+What happened: pii-masking-regex masks one string per call. In a tool loop the model also sees tool results and the
+               agent's history, and the gateway restores placeholders inside tool-call arguments, which the agent then
+               replays in the next call. A first test leaked the personnummer that way.
+Fix / rule:    Measure what actually leaves the gateway (log-message + a scanner over the whole cohort), not what the
+               policy says. Combine: mask the clinician's message at a fixed index (stateless agent), minimise data at
+               the tool boundary, redact replayed arguments.
+
+[2026-12-22] [Phase 4] Allow-lists keyed on a type field fail on partial data
+What happened: the Patient allow-list keyed on resourceType; a field-filtered read returned {birthDate, gender}
+               without it, and the full birth date went to the model.
+Fix / rule:    Make the tool call return whole resources where a filter keys on structure, and test with adversarial
+               questions ("what is her name, address and date of birth?").
+
+[2026-12-22] [Phase 4] Never give the model an example it can copy
+What happened: the instructions said placeholders look like [NAME_0001]; with no name in the question, the model wrote
+               "[NAME_0001]" into its answer, and nothing could restore it.
+Fix / rule:    Describe formats in words ([NAME_…]) and say when not to use them.
+
+[2026-12-22] [Phase 4] zsh does not word-split unquoted variables
+What happened: `set -- $P` in a test put three values into $1, so the test sent no patient id and I chased a
+               "garbled masking" bug that was my own harness.
+Fix / rule:    Drive multi-value test inputs from Python (or use arrays), and print the exact request sent.

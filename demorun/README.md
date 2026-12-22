@@ -24,8 +24,10 @@ default `admin`/`admin`. Takes about 5–6 minutes; agent turns vary (typically 
 | Opening | Title card |
 | Act 1 | ThunderID sign-in (PKCE), token permissions and audience, 50 Synthea patients via the clinic API, synthetic personnummer/MRN, search and select |
 | Act 2 | "Summarize" → agent built and deployed by Agent Manager, LLM via the AI Gateway, FHIR via the MCP proxy with the AgentID (read-only). Then a write request → the agent calls `create`, the MCP proxy refuses it (403) |
-| Agent Manager | Agent overview, LLM and tool configuration, AgentID and its read-only role, the Clinic FHIR MCP server and its tool scopes, traces of the run just made |
-| Closing | What comes next (guardrails, OBO, evaluations) |
+| Act 3 | The name in the request is masked before OpenRouter and restored in the answer; FHIR data reaches the model without identity; the decision-support rule is added by the gateway |
+| Act 4 | An opioid prescribing request and a prompt injection are refused at the gateway (422, nothing sent to the model); the token rate limit is mentioned |
+| Agent Manager | Agent overview, LLM configuration with its four guardrails, tool configuration, AgentID and its read-only role, the Clinic FHIR MCP server and its tool scopes, traces of the run just made |
+| Closing | What comes next (on-behalf-of writes, evaluations) |
 
 The notes are added to the page by `overlay.mjs` (caption card, highlight ring, chapter cards); edit the text in
 `demo.mjs`.

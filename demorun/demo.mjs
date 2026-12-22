@@ -195,7 +195,12 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
     // The newest turn is the refused write: its spans include the blocked create.
     await rows.first().click();
     await amp.getByText(/execute_tool|invoke_agent/).first().waitFor({ timeout: 30000 }).catch(() => {});
-    await wait(amp, 4000);
+    await wait(amp, 2500);
+    // Larger traces open collapsed under invoke_agent: expand it so the tool calls show.
+    if (!(await amp.getByText(/execute_tool create/).count())) {
+      const chevron = amp.locator("xpath=//*[contains(text(),'invoke_agent')]/preceding::button[1]");
+      if (await chevron.count()) { await chevron.first().click(); await wait(amp, 2000); }
+    }
     await say(amp, { kicker: "Trace", title: "Agent → model → tools", body: "One conversation turn as a span tree: <b>invoke_agent</b>, each model call through the AI Gateway (with token usage), and each <b>execute_tool</b> call.", where: "br" }, 7000);
     const createSpan = amp.getByText(/execute_tool create/).first();
     if (await createSpan.count()) {
