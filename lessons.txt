@@ -41,3 +41,19 @@ What happened: A sibling project (~/src/wso2/public-sector-demo, "alvkulla") on 
 Root cause:    RESEARCH.md was written without that project's findings.
 Fix / rule:    Before a spike, grep sibling projects' VERIFICATION_LOG/RUNBOOK for the same question.
                Re-verify, but don't rediscover from scratch.
+
+[2026-12-22] [Phase 0] Check a package's platform (java21/java25) against the build environment
+What happened: The plan pins ballerina/ai 1.18.0, but on Central it is java25-only (needs Ballerina 2201.14).
+               AMP's Ballerina buildpack (openchoreo/buildpack/ballerina:18) builds 2201.13.x (Java 21) only.
+               The versions are each correct on their own but can't be used together.
+Root cause:    The research checked version numbers only, not runtime platform compatibility.
+Fix / rule:    For every Ballerina package, check `platform` and `ballerinaVersion` via
+               https://api.central.ballerina.io/2.0/registry/packages/<org>/<name>/<ver>, then compile a tiny
+               test project on the real target distribution before designing around it.
+               Also: Dependencies.toml resolves to the newest compatible version (ai 1.19.0), not the pin.
+
+[2026-12-22] [Phase 0] Image tags in research may not exist
+What happened: ghcr.io/wso2/fhir-mcp-server:0.11.0 does not exist (no v-prefixed or short tags either),
+               even though GitHub release 0.11.0 does.
+Fix / rule:    Run `docker manifest inspect <image:tag>` for every image before writing manifests. If only
+               :latest exists, pin it by digest.

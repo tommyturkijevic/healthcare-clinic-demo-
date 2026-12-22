@@ -18,7 +18,7 @@
 - ThunderID is no longer native, so the "native" rows in sections 4–5 move into the cluster.
 
 **Memory: the demo machine has 24 GB, so the 24 GB budget still applies.** The dev machine has 32 GB. Do not use the extra 8 GB.
-- Colima `agent-manager` VM: **12 GB** (AT RISK, see prior-art memory finding) (*proposed*: AMP 8 GB documented minimum + about 4 GB for the clinic namespace). The profile currently has 16 GB and 8 CPU; resize it to 12 GB.
+- Colima `agent-manager` VM: **target 12 GB; 14–16 GB is acceptable** (Tommy, 22 Dec) if 12 GB is unstable (*proposed*: AMP 8 GB documented minimum + about 4 GB for the clinic namespace). The profile currently has 16 GB and 8 CPU; resize it to 12 GB.
 - Every clinic pod gets explicit `resources.requests/limits` (*proposed*: HAPI 2 GiB, ThunderID 384 MiB, FHIR MCP 384 MiB, agent 512 MiB, facade 512 MiB). Measure the real usage and record it in `docs/RESOURCES.md`.
 - Host: VM 12 GB + native SPA/node ~0.3 GB + macOS and apps 5–6 GB ≈ 18 GB, leaving about 6 GB of headroom on 24 GB (*estimate*).
 
