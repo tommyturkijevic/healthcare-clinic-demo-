@@ -92,13 +92,13 @@ Sources: [build-manifest](https://github.com/wso2/api-platform/blob/ai-gateway/v
 
 **LLM Service Provider**
 - It's an org-level resource deployed to AMP's bundled AI Gateway.
-- Agents get an invoke URL and a platform-issued API key, and never see the upstream key: [concept](https://wso2.com/agent-platform/docs/v1.0.0/concepts/llm-service-provider/).
+- Agents get an invoke URL and a platform-issued API key, and never see the upstream key: [concept](https://choreolabs.com/agent-platform/docs/v1.0.0/concepts/llm-service-provider/).
 - It covers access control, inbound auth (`X-API-Key` by default), and request and token rate limits.
 - Guardrails stack at three levels: provider-global, per-operation and per-agent binding.
-- Sources: [register](https://wso2.com/agent-platform/docs/v1.0.0/guides/register-llm-service-provider/), [agent config](https://wso2.com/agent-platform/docs/v1.0.0/guides/configure-agent-llm-configuration/), [tutorial](https://wso2.com/agent-platform/docs/v1.0.0/tutorials/govern-the-model/).
+- Sources: [register](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/register-llm-service-provider/), [agent config](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/configure-agent-llm-configuration/), [tutorial](https://choreolabs.com/agent-platform/docs/v1.0.0/tutorials/govern-the-model/).
 - The guardrail menu is whatever the gateway image reports.
   - Guardrails that call an external service sit behind capability flags plus Helm system parameters.
-  - Regex and word-count need nothing extra: [guardrails & policies](https://wso2.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/).
+  - Regex and word-count need nothing extra: [guardrails & policies](https://choreolabs.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/).
 
 **OpenRouter in AMP**
 - Pick the OpenAI template, then edit Connection → Provider Endpoint (the docs show it as editable).
@@ -106,10 +106,10 @@ Sources: [build-manifest](https://github.com/wso2/api-platform/blob/ai-gateway/v
 
 **MCP proxies**
 - Register an MCP proxy, set Security → OAuth, define scopes over tools, bundle the scopes into roles, then assign roles to agents. That gives per-tool authorization at the gateway.
-- Tools not covered by any scope are allowed by default: [MCP tool authz](https://wso2.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/).
+- Tools not covered by any scope are allowed by default: [MCP tool authz](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/).
 
 **Evals (separate from guardrails)**
-- Monitors run after the fact: rule-based checks, or LLM-as-judge with a Safety evaluator: [monitors](https://wso2.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/).
+- Monitors run after the fact: rule-based checks, or LLM-as-judge with a Safety evaluator: [monitors](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/).
 - Judge providers are OpenAI, Anthropic, Google AI Studio, Groq and Mistral only. OpenRouter isn't listed, so the judge needs one of those keys.
 
 **Tracing**

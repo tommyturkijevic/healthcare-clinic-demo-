@@ -365,7 +365,7 @@ Tasks:
      ghcr.io/wso2/fhir-mcp-server:latest    # verify tag 0.11.0 and env keys
    ```
    Tools available: `get_capabilities`, `search`, `read` (incl. `$everything`), `create`, `update`, `delete`. The server also supports SMART-on-FHIR auth; for this local demo keep `FHIR_SERVER_DISABLE_AUTHORIZATION=True`.
-2. From AMP, register an **MCP proxy** for that server, reachable via the hostname proven in Phase 0. Set Security → OAuth. Define scopes over tools, bundle them into roles, and assign roles to the agent. **Tools not covered by any scope are allowed by default** — you must scope the write tools and deny them, or they will stay allowed. Source: [MCP tool authz](https://wso2.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/).
+2. From AMP, register an **MCP proxy** for that server, reachable via the hostname proven in Phase 0. Set Security → OAuth. Define scopes over tools, bundle them into roles, and assign roles to the agent. **Tools not covered by any scope are allowed by default** — you must scope the write tools and deny them, or they will stay allowed. Source: [MCP tool authz](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/).
 3. Create `agents/clinical-agent` (Ballerina, `ballerina/ai` 1.18.0, `ballerinax/ai.openrouter` 1.0.3). Point the model at the **AMP invoke URL**, not directly at OpenRouter. Use the auth header recorded in Test first 4. Example (adapt; **do not use `ai:McpToolKit`**):
    ```ballerina
    import ballerina/ai;
@@ -399,7 +399,7 @@ Acceptance criteria:
 **Goal:** PHI is masked before it reaches OpenRouter and restored in the reply. Unsafe prompts are blocked. A token rate limit caps runaway loops. Policies are changed at the gateway, without redeploying the agent.
 
 Tasks:
-1. On the AMP LLM provider (and per-operation / per-agent binding as needed), enable local guardrails. The menu is whatever the gateway image reports. Regex and word-count need nothing extra: [guardrails & policies](https://wso2.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/). Guardrails that call an external service sit behind capability flags plus Helm system parameters (`# verify` if you touch those).
+1. On the AMP LLM provider (and per-operation / per-agent binding as needed), enable local guardrails. The menu is whatever the gateway image reports. Regex and word-count need nothing extra: [guardrails & policies](https://choreolabs.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/). Guardrails that call an external service sit behind capability flags plus Helm system parameters (`# verify` if you touch those).
 2. **PII masking (Act 3).** Use `pii-masking-regex`: built-in email, phone and SSN patterns, plus **custom regex for names, MRN and personnummer**. Configure mask-and-restore (not permanent redact) so the clinician still sees identifiers in the UI. Exact policy keys and regex: `# verify` against the [PII doc](https://choreolabs.com/documentation/api-management/cloud/ai-workspace/policies/guardrails/regex-pii-masking/). Do not put real identifiers in test fixtures.
 3. **Prompt decorator (Act 3).** Enforce a "decision support only" rule (no prescribing, no autonomous clinical decisions).
 4. Prove Act 3: run a summary against a Synthea patient that contains name, MRN and a **synthetic** personnummer. Confirm (AMP logs, a debug proxy, or provider traces — `# verify` a method that does not leak PHI to disk unnecessarily) that those identifiers do not appear in the upstream OpenRouter payload, and that they are restored in the reply shown to the clinician.
@@ -441,7 +441,7 @@ Acceptance criteria:
 Tasks:
 1. Confirm both agents/services that matter (clinical agent, and the facade if it should appear) are registered in AMP in **externally-hosted** mode. Reuse the instrumentation from Test first 3, on the **recorded Phase 0 path** (direct OTLP/gRPC, or the stateless header relay). AMP auto-instrumentation is Python only.
 2. Walk Acts 1–5 (or a scripted replay against the still-running stacks — both profiles stay up; no buffer collector, no profile switch) and confirm traces: agent steps, LLM calls, MCP tool calls, and the OBO write.
-3. Add a **rule-based** evaluation monitor in AMP: [monitors](https://wso2.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/).
+3. Add a **rule-based** evaluation monitor in AMP: [monitors](https://choreolabs.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/).
 4. If a non-OpenRouter judge key is available (OpenAI, Anthropic, Google AI Studio, Groq or Mistral), add an LLM-as-judge **Safety** monitor. If not, record that the judge is skipped and show the rule-based monitor only. Do not point the judge at OpenRouter unless AMP docs later list it (`# verify`).
 5. In the finale, open the AMP console (`console.amp.localhost:8080`) and show traces plus monitor scores for the session just run.
 
@@ -503,7 +503,7 @@ Resolve each in Phase 0 (or as soon as the component exists) and log it. Stop an
 
 **Out of scope (main path):**
 - Real patient data or real PHI
-- APIM, WSO2 Identity Server, Streaming Integrator, AWS, Fargate, Bedrock, CIBA
+- APIM, Choreolabs Identity Server, Streaming Integrator, AWS, Fargate, Bedrock, CIBA
 - The Car Care profile switch and OTel buffer collector
 - ThunderID milestone `v2.0.0-m2`
 - Azure Content Safety and AWS Bedrock Guardrails (cloud-only)
@@ -538,13 +538,13 @@ All links are from RESEARCH.md.
 - README: https://github.com/thunder-id/thunderid
 
 **AMP 1.0**
-- LLM Service Provider concept: https://wso2.com/agent-platform/docs/v1.0.0/concepts/llm-service-provider/
-- Register LLM provider: https://wso2.com/agent-platform/docs/v1.0.0/guides/register-llm-service-provider/
-- Agent LLM config: https://wso2.com/agent-platform/docs/v1.0.0/guides/configure-agent-llm-configuration/
-- Govern the model tutorial: https://wso2.com/agent-platform/docs/v1.0.0/tutorials/govern-the-model/
-- Guardrails and policies: https://wso2.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/
-- MCP tool authorization: https://wso2.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/
-- Evaluation monitors: https://wso2.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/
+- LLM Service Provider concept: https://choreolabs.com/agent-platform/docs/v1.0.0/concepts/llm-service-provider/
+- Register LLM provider: https://choreolabs.com/agent-platform/docs/v1.0.0/guides/register-llm-service-provider/
+- Agent LLM config: https://choreolabs.com/agent-platform/docs/v1.0.0/guides/configure-agent-llm-configuration/
+- Govern the model tutorial: https://choreolabs.com/agent-platform/docs/v1.0.0/tutorials/govern-the-model/
+- Guardrails and policies: https://choreolabs.com/agent-platform/docs/v1.0.0/concepts/guardrails-and-policies/
+- MCP tool authorization: https://choreolabs.com/agent-platform/docs/v1.0.0/guides/authorize-agent-access-to-mcp-tools/
+- Evaluation monitors: https://choreolabs.com/agent-platform/docs/v1.0.0/guides/evaluation-monitors/
 - k3d-config (ports): https://github.com/wso2/agent-manager/blob/amp/v1.0.0/deployments/quick-start/k3d-config.yaml
 - AMP Thunder values.yaml: https://github.com/wso2/agent-manager/blob/amp/v1.0.0/deployments/helm-charts/wso2-amp-thunder-extension/values.yaml
 - Samples (dotnet / manual instrumentation): https://github.com/wso2/agent-manager/tree/amp/v1.0.0/samples

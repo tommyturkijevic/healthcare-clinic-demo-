@@ -46,8 +46,8 @@ const page = await context.newPage();
 
 // ── Opening ───────────────────────────────────────────────────────────────────────────────────────────────
 await page.goto(SPA);
-await chapter(page, { kicker: "WSO2 Agent Manager · ThunderID · FHIR", title: "An agentic clinic, governed end to end",
-  body: "A clinician signs in, works with synthetic patients, and asks an AI assistant that is built, deployed and governed by WSO2 Agent Manager." }, 6000 * SPEED);
+await chapter(page, { kicker: "Choreolabs Agent Manager · ThunderID · FHIR", title: "An agentic clinic, governed end to end",
+  body: "A clinician signs in, works with synthetic patients, and asks an AI assistant that is built, deployed and governed by Choreolabs Agent Manager." }, 6000 * SPEED);
 
 // ── Act 1: sign-in and the patient list ───────────────────────────────────────────────────────────────────
 await chapter(page, { kicker: "Act 1", title: "Clinician sign-in", body: "Dr. Lind signs in with ThunderID. The app only ever holds a short-lived token for the clinic API." }, 4500 * SPEED);
@@ -74,8 +74,8 @@ await page.getByTestId("patient-row").first().click();
 await wait(page, 1000);
 
 // ── Act 2: the governed agent ─────────────────────────────────────────────────────────────────────────────
-await chapter(page, { kicker: "Act 2", title: "Summarize this patient", body: "The assistant is an AI agent written in Ballerina. WSO2 Agent Manager built it from GitHub, deployed it, and governs every model and tool call." }, 5000 * SPEED);
-await say(page, { kicker: "Clinical assistant", title: "An agent managed by WSO2 Agent Manager", body: "The question goes to the clinic API (signed-in user), which calls the agent's Agent Manager endpoint. The agent's API key never reaches the browser.", target: page.getByTestId("assistant"), where: "bl" }, 6500);
+await chapter(page, { kicker: "Act 2", title: "Summarize this patient", body: "The assistant is an AI agent written in Ballerina. Choreolabs Agent Manager built it from GitHub, deployed it, and governs every model and tool call." }, 5000 * SPEED);
+await say(page, { kicker: "Clinical assistant", title: "An agent managed by Choreolabs Agent Manager", body: "The question goes to the clinic API (signed-in user), which calls the agent's Agent Manager endpoint. The agent's API key never reaches the browser.", target: page.getByTestId("assistant"), where: "bl" }, 6500);
 await page.getByTestId("summarize").click();
 await say(page, { kicker: "Behind the scenes", title: "Model calls through the AI Gateway", body: "Every LLM call goes through Agent Manager's <b>AI Gateway</b> to OpenRouter: one place for keys, policies and token usage.", where: "bl" }, 6000);
 await say(page, { kicker: "Behind the scenes", title: "FHIR tools through an MCP proxy", body: "The agent reads FHIR through Agent Manager's <b>MCP proxy</b>, signed in with its own <b>AgentID</b>. Its role grants <b>read and search only</b>.", where: "bl" }, 6000);
@@ -150,7 +150,7 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
   const amp = await context.newPage();
   await amp.bringToFront();
   await amp.goto(AMP);
-  await chapter(amp, { kicker: "Behind the scenes", title: "WSO2 Agent Manager", body: "Where the agent, its model access, its tools and its identity are managed, and where every run is traced." }, 4500 * SPEED);
+  await chapter(amp, { kicker: "Behind the scenes", title: "Choreolabs Agent Manager", body: "Where the agent, its model access, its tools and its identity are managed, and where every run is traced." }, 4500 * SPEED);
   await amp.locator("input#username, input[name=username]").first().waitFor();
   await type(amp.locator("input#username, input[name=username]").first(), "admin");
   await type(amp.locator("input[type=password]"), "admin");
@@ -188,7 +188,7 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
   await amp.getByText("Edit MCP Server").waitFor({ timeout: 30000 }).catch(() => {});
   await amp.waitForLoadState("networkidle").catch(() => {});
   await wait(amp, 2500);
-  await say(amp, { kicker: "MCP Servers", title: "Clinic FHIR behind Agent Manager", body: "WSO2's <b>fhir-mcp-server</b>, registered as an MCP proxy with OAuth (AgentID) security. Seven tools, every one mapped to a scope.", where: "br" }, 6500);
+  await say(amp, { kicker: "MCP Servers", title: "Clinic FHIR behind Agent Manager", body: "Choreolabs' <b>fhir-mcp-server</b>, registered as an MCP proxy with OAuth (AgentID) security. Seven tools, every one mapped to a scope.", where: "br" }, 6500);
   const manage = amp.getByRole("tab", { name: "Manage Tools" });
   if (await manage.count()) { await manage.click(); await wait(amp, 3500); }
   const security = amp.getByRole("tab", { name: "Security" });
@@ -234,6 +234,6 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
 await page.bringToFront().catch(() => {});
 // The end card stays up for DEMO_HOLD seconds, then Chrome closes by itself.
 await chapter(page, { kicker: "End of demo", title: "Thank you",
-  body: "Synthetic data only · WSO2 Agent Manager · ThunderID · HAPI FHIR · Ballerina" }, Number(process.env.DEMO_HOLD || 8) * 1000);
+  body: "Synthetic data only · Choreolabs Agent Manager · ThunderID · HAPI FHIR · Ballerina" }, Number(process.env.DEMO_HOLD || 8) * 1000);
 await browser.close();
 console.log("✓ demo finished");

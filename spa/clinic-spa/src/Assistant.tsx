@@ -30,7 +30,7 @@ function inline(s: string) {
     part.startsWith("**") && part.endsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong> : <span key={i}>{part}</span>);
 }
 
-// Act 2: the clinician asks the clinical agent (deployed and governed by WSO2 Agent Manager) through the clinic API.
+// Act 2: the clinician asks the clinical agent (deployed and governed by Choreolabs Agent Manager) through the clinic API.
 export function Assistant({ patient, getAccessToken }: { patient: SelectedPatient; getAccessToken: () => Promise<string> }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [input, setInput] = useState("");
@@ -65,7 +65,7 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
     <section className="card assistant" data-testid="assistant">
       <div className="card-head">
         <h2>Clinical assistant</h2>
-        <span className="badge" title="Deployed and governed by WSO2 Agent Manager">Agent Manager</span>
+        <span className="badge" title="Deployed and governed by Choreolabs Agent Manager">Agent Manager</span>
       </div>
       <div className="quick">
         <button data-testid="summarize" disabled={!patient || busy} onClick={() => patient && ask(`Summarize the patient ${patient.name}.`)}>
