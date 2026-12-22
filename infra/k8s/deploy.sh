@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clinic workloads in AMP's k3d cluster (namespace clinic). Idempotent.
-#   infra/k8s/deploy.sh [all|thunderid|status]
+#   infra/k8s/deploy.sh [all|thunderid|hapi|status]
 # Never touches other namespaces (alvkulla shares this cluster).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -45,10 +45,18 @@ thunderid() {
   echo "✗ ThunderID not reachable on http://idp.clinic.localhost:8080"; return 1
 }
 
+hapi() {
+  namespace
+  $K apply -f infra/k8s/clinic/hapi.yaml >/dev/null
+  $K -n $NS rollout status deploy/hapi-fhir --timeout=10m >/dev/null
+  echo "✓ HAPI FHIR R4: http://hapi-fhir.$NS.svc:8080/fhir (in-cluster only)"
+}
+
 status() { $K -n $NS get pods,svc,httproute; }
 
 case "${1:-all}" in
-  all) thunderid ;;
+  all) thunderid; hapi ;;
+  hapi) hapi ;;
   thunderid) thunderid ;;
   status) status ;;
   *) sed -n '2,4p' "$0"; exit 2 ;;

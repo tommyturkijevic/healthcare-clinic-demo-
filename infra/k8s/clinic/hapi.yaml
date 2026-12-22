@@ -1,0 +1,50 @@
+# HAPI FHIR JPA starter (R4) in namespace clinic. Synthea synthetic data only.
+# In-cluster only: no HTTPRoute. The browser never talks to HAPI (the facade checks the clinician token).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata: { name: hapi-data, namespace: clinic }
+spec:
+  accessModes: [ReadWriteOnce]
+  resources: { requests: { storage: 2Gi } }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: hapi-fhir, namespace: clinic, labels: { app: hapi-fhir } }
+spec:
+  replicas: 1
+  strategy: { type: Recreate }          # H2 file DB: never two pods on the same file
+  selector: { matchLabels: { app: hapi-fhir } }
+  template:
+    metadata: { labels: { app: hapi-fhir } }
+    spec:
+      securityContext: { fsGroup: 65532 }
+      containers:
+        - name: hapi
+          image: hapiproject/hapi:v9.0.0-1
+          ports: [{ containerPort: 8080, name: http }]
+          env:
+            - { name: SPRING_DATASOURCE_URL, value: "jdbc:h2:file:/data/h2" }
+            - { name: HAPI_FHIR_FHIR_VERSION, value: R4 }
+            - { name: HAPI_FHIR_ALLOW_EXTERNAL_REFERENCES, value: "true" }
+            - { name: HAPI_FHIR_DEFAULT_PAGE_SIZE, value: "50" }
+            # Heap capped so the pod stays inside its 2 GiB limit (plan estimate 1.5-2 GB).
+            - { name: JAVA_TOOL_OPTIONS, value: "-Xms256m -Xmx1200m -XX:+UseSerialGC -XX:MaxMetaspaceSize=256m" }
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { cpu: "2", memory: 2Gi }
+          volumeMounts: [{ name: data, mountPath: /data }]
+          startupProbe:
+            httpGet: { path: /fhir/metadata, port: http }
+            periodSeconds: 10
+            failureThreshold: 30
+          readinessProbe:
+            httpGet: { path: /fhir/metadata, port: http }
+            periodSeconds: 15
+      volumes: [{ name: data, persistentVolumeClaim: { claimName: hapi-data } }]
+---
+apiVersion: v1
+kind: Service
+metadata: { name: hapi-fhir, namespace: clinic }
+spec:
+  selector: { app: hapi-fhir }
+  ports: [{ port: 8080, targetPort: http, name: http }]
