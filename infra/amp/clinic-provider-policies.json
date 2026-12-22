@@ -1,8 +1,4 @@
 {
-  "security": {"enabled": false},
-  "policies": [
-    {"name": "api-key-auth", "version": "v1.2.1",
-     "paths": [{"path": "/chat/completions", "methods": ["POST"],
-                "params": {"key": "Authorization", "in": "header", "valuePrefix": "Bearer "}}]}
-  ]
+  "security": {"enabled": true, "apiKey": {"enabled": true, "key": "API-Key", "in": "header"}},
+  "policies": []
 }

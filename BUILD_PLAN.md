@@ -49,6 +49,8 @@
 - **OpenBao runs in dev mode,** so git secrets are lost on VM restart. Re-create them after a restart.
 - **⚠ Memory:** a 6 CPU / 12 GB VM was unstable under load (API timeouts, controllers crash-looping). It became stable at 8 CPU / 16 GB. **This puts the 12 GB target on a 24 GB machine at risk.** Measure early, and test at 12 GB before Phase 3.
 
+**Shared vs dedicated profile (Tommy, 22 Dec):** keep sharing the `agent-manager` AMP for development. Tommy never runs both demos at the same time. A dedicated profile was considered: it avoids the shared-cluster problems, but two AMPs can't run together (same host ports, `*.amp.localhost` hostnames, `k3d-amp-local` context, and memory). The 24 GB demo machine gets a fresh install, so **`up.sh` must also work from scratch** (install AMP 1.0.0, then the post-boot fixes, then the clinic namespace, then the AMP config).
+
 **Other decisions**
 - **SPA → agent:** the SPA sends Dr. Lind's ThunderID access token. The agent validates it (issuer, audience, signature) and uses it as the subject token for the Act 5 OBO exchange.
 - **Act 1 patient list:** read through an authenticated path (the agent or the facade, with the clinician token checked), not straight from an unauthenticated HAPI. The exact endpoint is *proposed* in Phase 2.

@@ -24,7 +24,7 @@ service / on new http:Listener(port) {
     resource function post chat(ChatRequest req) returns ChatResponse|http:InternalServerError {
         do {
             ai:ModelProvider model = check new openrouter:ModelProvider(llmApiKey, modelType = llmModel,
-                serviceUrl = llmUrl, httpVersion = http:HTTP_1_1);
+                serviceUrl = string `http://127.0.0.1:${llmRelayPort}`, httpVersion = http:HTTP_1_1);
             ai:ChatAssistantMessage res = check model->chat([{role: ai:USER, content: req.message}]);
             return {reply: res.content ?: ""};
         } on fail error e {
