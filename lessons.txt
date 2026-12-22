@@ -1,0 +1,34 @@
+LESSONS LEARNED — Healthcare Clinic Agentic Demo
+=================================================
+
+Purpose: a running log of mistakes, surprises and fixes, so we don't repeat them.
+Read this before starting each phase. Add an entry whenever something goes wrong,
+takes longer than expected, or turns out different from BUILD_PLAN.md / RESEARCH.md.
+
+Entry format:
+  [YYYY-MM-DD] [Phase N] Short title
+  What happened: ...
+  Root cause:    ...
+  Fix / rule:    ... (the thing to do differently next time)
+
+-------------------------------------------------
+
+[2026-12-22] [Pre-Phase 0] Brief assumes a different host and paths than the real machine
+What happened: BUILD_PLAN.md says the Mac has 24 GB and refers to /workspace/... paths.
+               The real machine has 32 GB, the project is at
+               ~/src/wso2/healthcare-clinic-demo, and /workspace does not exist.
+               Colima already has a "default" profile (6 GB) and an "agent-manager" profile (16 GB).
+               node/npm are not installed.
+Root cause:    The plan was written away from the target machine.
+Fix / rule:    Check the real environment (RAM, paths, existing Colima profiles, installed tools)
+               before trusting the plan's environment section.
+
+[2026-12-22] [Pre-Phase 0] "Reuse the profile" is not the same as "the profile is empty"
+What happened: The agent-manager Colima profile already holds AMP 1.0.0 (k3d cluster amp-local,
+               16 days old) and another project, "alvkulla" (namespace + OpenChoreo data-plane agents),
+               plus a docker container alvkulla-edge publishing host ports 5173, 5174, 5432, 8100, 9096.
+               5173 (SPA) and 9096 (facade) collide with our plan.
+Root cause:    The plan assumed a fresh install, and the ports were chosen without checking the machine.
+Fix / rule:    Inspect a profile or cluster (namespaces, helm list, docker ps, published ports) before
+               resizing or installing into it. Check every planned host port with `lsof -iTCP -sTCP:LISTEN`
+               and `docker ps` before using it.
