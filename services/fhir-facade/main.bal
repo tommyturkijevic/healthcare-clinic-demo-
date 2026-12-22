@@ -84,9 +84,9 @@ service / on new http:Listener(port) {
     resource function get health() returns map<string> => {status: "ok"};
 
     @http:ResourceConfig {auth: [{jwtValidatorConfig: jwtValidator, scopes: ["notes:draft"]}]}
-    resource function post notes(@http:Header string authorization, DraftNoteRequest req)
+    resource function post notes(@http:Header string? authorization, DraftNoteRequest req)
             returns DraftNote|http:Forbidden|http:BadRequest|http:InternalServerError {
-        Delegation|error d = delegationOf(authorization);
+        Delegation|error d = delegationOf(authorization ?: "");
         if d is error {
             return <http:Forbidden>{body: {message: d.message()}};
         }
