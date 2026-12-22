@@ -72,3 +72,10 @@ Fix / rule:    After any auth change on a provider, create a new key, store it i
 [2026-12-22] [Phase 0] Run Ballerina 2201.14 jars with Java 25 (or `bal run`), not the system JDK
 What happened: `java -jar` with the system OpenJDK 21 failed with UnsupportedClassVersionError (class file 69).
 Fix / rule:    Locally use `bal run`; in images use eclipse-temurin:25-jre*.
+
+[2026-12-22] [Phase 0] AMP build fails at checkout with "could not read Username": look at ESO latency, not only the PAT
+What happened: Both clinical-agent builds failed to clone. The PAT and secret were fine. The per-run ExternalSecret
+               was synced ~40 s after the checkout pod had already started, because the External Secrets controller
+               runs single-threaded (--concurrent=1) with 540 ExternalSecrets piled up from old workflow runs.
+Fix / rule:    Compare ExternalSecret Ready time with the checkout pod's start time before blaming credentials.
+               Shared-platform changes (like ESO concurrency) need Tommy's OK: they affect alvkulla too.
