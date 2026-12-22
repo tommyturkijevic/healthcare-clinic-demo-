@@ -50,6 +50,10 @@ isolated function fhirMcpUrl() returns string {
 # + return - the tool result
 @ai:AgentTool
 isolated function callFhirTool(mcpv2:CallToolParams params) returns mcpv2:CallToolResult|error {
+    string? refused = patientLookupRefusal(params);
+    if refused is string {
+        return error(refused);
+    }
     mcpv2:CallToolResult|error res = fhirMcp->callTool(params);
     if res is error {
         string msg = res.message();
@@ -87,4 +91,32 @@ isolated function fhirToolConfigs() returns ai:ToolConfig[]|error {
         }
     }
     return ai:getPermittedMcpToolConfigs(fhirMcp, {name: "clinical-agent", version: "0.3.0"}, permitted);
+}
+
+// Minimum necessary: the agent works on the patient the clinician selected (sent by id). Finding patients by name or
+// identifier is refused here, so a masked identifier from the clinician's message is never used for a lookup.
+final readonly & string[] PATIENT_ID_PARAMS = ["_id", "id", "_count", "_elements"];
+
+isolated function patientLookupRefusal(mcpv2:CallToolParams params) returns string? {
+    if params.name != "search" {
+        return ();
+    }
+    json|error a = (params.arguments ?: {}).toJson();
+    if a !is map<json> || a["type"] != "Patient" {
+        return ();
+    }
+    map<json> args = a;
+    if args["type"] != "Patient" {
+        return ();
+    }
+    json sp = args["searchParam"];
+    if sp is map<json> {
+        foreach string k in sp.keys() {
+            if PATIENT_ID_PARAMS.indexOf(k) is () {
+                return "Patient search by name or identifier is not allowed. Use the patient in context " +
+                    "(selected by the clinician in the clinic app): read Patient/<id>.";
+            }
+        }
+    }
+    return ();
 }

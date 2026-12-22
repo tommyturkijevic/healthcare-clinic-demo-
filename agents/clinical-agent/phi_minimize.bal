@@ -15,6 +15,21 @@ final readonly & string[] PATIENT_KEEP = ["resourceType", "id", "gender", "birth
     "deceasedDateTime", "maritalStatus"];
 
 // MCP results arrive read-only: build new values instead of editing them.
+// Observation (or component) codes whose free-text value identifies the patient. LOINC 56799-0 = Address.
+final readonly & string[] SENSITIVE_CODES = ["56799-0"];
+
+isolated function hasCode(json code, readonly & string[] codes) returns boolean {
+    if code !is map<json> || code["coding"] !is json[] {
+        return false;
+    }
+    foreach json c in <json[]>code["coding"] {
+        if c is map<json> && c["code"] is string && codes.indexOf(<string>c["code"]) !is () {
+            return true;
+        }
+    }
+    return false;
+}
+
 isolated function minimizeResult(mcpv2:CallToolResult r) returns mcpv2:CallToolResult {
     mcpv2:ContentBlock[] content = from mcpv2:ContentBlock c in r.content select minimizeBlock(c);
     map<anydata> out = {};
@@ -65,6 +80,11 @@ isolated function minimize(json j) returns json {
             kept["birthDate"] = birth.substring(0, 4);   // a year is a valid FHIR date
         }
         return kept;
+    }
+    if j.hasKey("valueString") && hasCode(j["code"], SENSITIVE_CODES) {
+        map<json> copy = {...j};
+        copy["valueString"] = "[omitted]";   // e.g. Synthea's PRAPARE "Address" answer: the street address as text
+        return minimize(copy);
     }
     json ref = j["reference"];
     boolean patientRef = ref is string && (ref.startsWith("Patient/") || ref.includes("/Patient/"));
