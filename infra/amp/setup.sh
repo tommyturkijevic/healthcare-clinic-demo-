@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|all]
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
 #   * never delete and recreate an LLM provider (orphan route on the gateway)
@@ -110,12 +110,28 @@ PY
   echo "✓ agent $a created (build from $branch started)"
 }
 
+# Re-issue the agent's per-agent LLM proxy key. Needed after ANY change to the provider's auth (old keys die), and
+# only safe once a build/deploy has finished: deleting the model config while a release renders leaves the pod
+# pointing at a deleted env secret (CreateContainerConfigError). The final no-op PUT re-renders and redeploys.
+agentkey() {
+  local a=clinical-agent mc body="$TMP/mc.json"
+  mc="$(api "/orgs/{org}/projects/$PROJECT/agents/$a/model-configs" | json "d['configs'][0]['uuid'] if d['configs'] else ''")"
+  [ -n "$mc" ] && api -X DELETE "/orgs/{org}/projects/$PROJECT/agents/$a/model-configs/$mc" >/dev/null
+  printf '%s' '{"name":"clinical-agent-llm-config","type":"llm","envMappings":{"default":{"providerName":"'"$PROVIDER"'"}},"environmentVariables":[{"key":"url","name":"BAL_CONFIG_VAR_LLMURL"},{"key":"apikey","name":"BAL_CONFIG_VAR_LLMAPIKEY"}]}' > "$body"
+  mc="$(api -X POST "/orgs/{org}/projects/$PROJECT/agents/$a/model-configs" --input "$body" | json "d['uuid']")"
+  sleep 20
+  printf '%s' '{"envMappings":{"default":{"providerName":"'"$PROVIDER"'"}}}' > "$body"
+  api -X PUT "/orgs/{org}/projects/$PROJECT/agents/$a/model-configs/$mc" --input "$body" >/dev/null
+  echo "✓ $a: LLM proxy key re-issued and agent redeployed"
+}
+
 case "${1:-all}" in
   login) login ;;
   project) login; project ;;
   provider) login; provider ;;
   gitsecret) login; gitsecret ;;
   agent) login; agent ;;
+  agentkey) login; agentkey ;;
   all) login; project; provider; agent ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|all]"; exit 2 ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|all]"; exit 2 ;;
 esac

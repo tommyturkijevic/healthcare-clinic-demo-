@@ -85,3 +85,17 @@ What happened: After starting the agent-manager VM, the AMP-built agent pod sat 
                the k3d node's /etc/hosts no longer had host.k3d.internal (the local registry on :10082).
 Fix / rule:    After every VM boot, re-add host.k3d.internal to the node's /etc/hosts and CoreDNS NodeHosts
                (public-sector-demo up.sh does this). Our up.sh must do it too.
+
+[2026-12-22] [Phase 0] A provider test that passes with a provider key doesn't prove the agent path
+What happened: The explicit api-key-auth + valuePrefix trick worked for direct provider calls (Test first 4),
+               but AMP-deployed agents call a per-agent LLM proxy whose keys only work with the provider's built-in
+               security.apiKey. I spent several rounds on 401s caused by this plus stale keys.
+Fix / rule:    Test auth on the exact path the agent uses (the injected BAL_CONFIG_VAR_LLMURL with the injected
+               key), not a shortcut. When a library can't send the header a platform wants, adapt in the agent
+               (loopback relay) rather than bending the platform.
+
+[2026-12-22] [Phase 0] Change one variable at a time when debugging auth
+What happened: I changed the provider auth and tested old keys at the same time. Every provider auth change
+               invalidates existing keys, so "401" mixed two causes.
+Fix / rule:    After every auth change: re-issue keys first (setup.sh agentkey for the agent), then test.
+               Never recreate a model config while a build/deploy is rendering.
