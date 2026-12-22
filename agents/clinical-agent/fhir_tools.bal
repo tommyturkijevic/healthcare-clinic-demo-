@@ -54,7 +54,7 @@ isolated function callFhirTool(mcpv2:CallToolParams params) returns mcpv2:CallTo
     if refused is string {
         return error(refused);
     }
-    mcpv2:CallToolResult|error res = fhirMcp->callTool(params);
+    mcpv2:CallToolResult|error res = fhirMcp->callTool(withoutPatientFilters(params));
     if res is error {
         string msg = res.message();
         if msg.includes("403") || msg.toLowerAscii().includes("forbidden") {
@@ -119,4 +119,24 @@ isolated function patientLookupRefusal(mcpv2:CallToolParams params) returns stri
         }
     }
     return ();
+}
+
+// A field-filtered Patient result (response_filter_fhirpaths) comes back without resourceType, so the Patient
+// allow-list in phi_minimize.bal could not recognise it. Patient lookups therefore always fetch whole resources.
+isolated function withoutPatientFilters(mcpv2:CallToolParams params) returns mcpv2:CallToolParams {
+    record {} args = params.arguments ?: {};
+    anydata id = args["id"];
+    boolean patient = args["type"] == "Patient" || (id is string && id.startsWith("Patient/"));
+    if !patient || !args.hasKey("response_filter_fhirpaths") {
+        return params;
+    }
+    record {} copy = {};
+    foreach [string, anydata] [k, v] in args.entries() {
+        if k != "response_filter_fhirpaths" {
+            copy[k] = v;
+        }
+    }
+    mcpv2:CallToolParams out = {...params};
+    out.arguments = copy;
+    return out;
 }
