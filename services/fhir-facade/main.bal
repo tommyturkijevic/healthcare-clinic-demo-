@@ -3,11 +3,16 @@
 //   GET /patients            patients:read   Act 1 patient list (synthetic Synthea cohort in HAPI)
 //   POST /agent/chat         patients:read   Act 2: ask the clinical agent (AMP). The agent's AMP API key stays here,
 //                                            never in the browser. (Phase 5: the clinician's OBO token is added here.)
-//   (Phase 5) POST /notes    notes:draft     draft clinical note, OBO token only
+//   POST /notes              notes:draft     Act 5: DRAFT clinical note, ONLY with a ThunderID OBO token in which the
+//                                            clinical agent acts for the clinician (act.sub = the agent). Stored in
+//                                            HAPI as a preliminary DocumentReference attributed to both.
+//   GET /notes?patient=      patients:read   the drafts for one patient (SPA)
 // HAPI is in-cluster only; this service never exposes it directly. Synthetic data only.
 import ballerina/http;
 import ballerina/jwt;
 import ballerina/log;
+import ballerina/lang.array;
+import ballerina/time;
 
 configurable int port = 8080;
 configurable string hapiUrl = "http://hapi-fhir:8080/fhir";
@@ -18,6 +23,10 @@ configurable string jwksUrl = "http://thunderid-service:8090/oauth2/jwks";
 configurable string agentUrl = "http://gateway-default.openchoreo-data-plane.svc.cluster.local:19080";
 configurable string agentHost = "default-default.am-gateway.localhost";
 configurable string agentApiKey = "";   // BAL_CONFIG_VAR_AGENTAPIKEY from secret clinic-agent-key
+// RFC 8693 actor allowed to draft notes: the clinical agent's ThunderID agent id. ThunderID lets any agent exchange
+// any user's token (public-sector-demo finding), and in 1.1.2 the agent's role does not cap the exchanged scopes, so
+// the API pins the actor itself.
+configurable string noteActor = "clinic-clinical-agent";
 configurable string[] allowedOrigins = ["http://localhost:5175", "http://clinic.localhost:8080"];
 
 const PNR_SYSTEM = "http://electronichealth.se/identifier/personnummer";
@@ -74,6 +83,46 @@ service / on new http:Listener(port) {
 
     resource function get health() returns map<string> => {status: "ok"};
 
+    @http:ResourceConfig {auth: [{jwtValidatorConfig: jwtValidator, scopes: ["notes:draft"]}]}
+    resource function post notes(@http:Header string authorization, DraftNoteRequest req)
+            returns DraftNote|http:Forbidden|http:BadRequest|http:InternalServerError {
+        Delegation|error d = delegationOf(authorization);
+        if d is error {
+            return <http:Forbidden>{body: {message: d.message()}};
+        }
+        if !req.patientId.matches(re `[A-Za-z0-9\-.]{1,64}`) || req.text.trim().length() == 0 || req.text.length() > 4000 {
+            return <http:BadRequest>{body: {message: "patientId must be a FHIR id; text 1-4000 characters"}};
+        }
+        do {
+            json doc = draftDocument(req, d);
+            http:Response res = check hapi->post("/DocumentReference", doc, {"Content-Type": "application/fhir+json"});
+            json created = check res.getJsonPayload();
+            if res.statusCode >= 300 {
+                fail error(string `HAPI ${res.statusCode}`);
+            }
+            log:printInfo("draft note written", noteId = check created.id, clinician = d.username, actor = d.actor);
+            return check toNote(created);
+        } on fail error e {
+            log:printError("draft note failed", 'error = e);
+            return <http:InternalServerError>{body: {message: "could not store the draft note"}};
+        }
+    }
+
+    @http:ResourceConfig {auth: [{jwtValidatorConfig: jwtValidator, scopes: ["patients:read"]}]}
+    resource function get notes(string patient) returns DraftNote[]|http:BadRequest|http:InternalServerError {
+        if !patient.matches(re `[A-Za-z0-9\-.]{1,64}`) {
+            return <http:BadRequest>{body: {message: "patient must be a FHIR id"}};
+        }
+        do {
+            json bundle = check hapi->get(string `/DocumentReference?subject=Patient/${patient}&_tag=${NOTE_TAG_SYSTEM}|${NOTE_TAG}&_sort=-date&_count=20`);
+            json[] entries = bundle.entry is json[] ? <json[]>check bundle.entry : [];
+            return from json e in entries select check toNote(check e.'resource);
+        } on fail error e {
+            log:printError("note list failed", 'error = e);
+            return <http:InternalServerError>{body: {message: "could not list notes"}};
+        }
+    }
+
     @http:ResourceConfig {auth: [{jwtValidatorConfig: jwtValidator, scopes: ["patients:read"]}]}
     resource function get patients(string? name = (), int count = 50) returns PatientSummary[]|http:InternalServerError {
         do {
@@ -101,7 +150,7 @@ service / on new http:Listener(port) {
     resource function post agent/chat(@http:Header string authorization, AgentQuestion q)
             returns AgentAnswer|http:InternalServerError {
         do {
-            return check askAgent(q, check subjectOf(authorization));
+            return check askAgent(q, check subjectOf(authorization), bearerOf(authorization));
         } on fail error e {
             log:printError("agent call failed", 'error = e);
             return {body: {message: "The clinical assistant is not available right now."}};
@@ -116,7 +165,9 @@ isolated function subjectOf(string authorization) returns string|error {
     return payload.sub ?: "unknown";
 }
 
-isolated function askAgent(AgentQuestion q, string user) returns AgentAnswer|error {
+// The clinician's own access token travels in X-User-Token (Agent Manager's gateway consumes Authorization): the agent
+// uses it only as the subject_token of an RFC 8693 exchange (Act 5), never to call anything itself.
+isolated function askAgent(AgentQuestion q, string user, string userToken) returns AgentAnswer|error {
     // One conversation per clinician and SPA session; never shared between users.
     string sessionId = user + ":" + (q.sessionId ?: "default");
     map<json> payload = {message: q.message, sessionId};
@@ -125,7 +176,7 @@ isolated function askAgent(AgentQuestion q, string user) returns AgentAnswer|err
         payload["patientId"] = pid;
     }
     http:Response res = check agent->post("/clinical-agent/chat", payload,
-        {"Host": agentHost, "X-API-Key": agentApiKey});
+        {"Host": agentHost, "X-API-Key": agentApiKey, "X-User-Token": userToken});
     json body = check res.getJsonPayload();
     if res.statusCode >= 300 {
         return error(string `agent returned ${res.statusCode}`);
@@ -154,4 +205,83 @@ function summarize(FhirPatient p) returns PatientSummary {
         }
     }
     return {id: p.id, name, gender: p.gender, birthDate: p.birthDate, mrn, personnummer: pnr};
+}
+
+isolated function bearerOf(string authorization) returns string =>
+    authorization.startsWith("Bearer ") ? authorization.substring(7) : authorization;
+
+// ---- Act 5: draft notes written by the agent on a clinician's behalf ----------------------------------------------
+const NOTE_TAG_SYSTEM = "http://clinic.example/tags";
+const NOTE_TAG = "agent-draft";
+
+public type DraftNoteRequest record {|
+    string patientId;
+    string text;
+|};
+
+public type DraftNote record {|
+    string id;
+    string patientId;
+    string status;        // "draft" (FHIR docStatus preliminary)
+    string date;
+    string clinician;     // on whose authority
+    string actor;         // who wrote it
+    string text;
+|};
+
+type Delegation record {|
+    string username;
+    string name;
+    string actor;
+|};
+
+// The listener validated signature, issuer, audience and the notes:draft scope. Here: it must be an OBO token
+// (RFC 8693 exchange) in which our clinical agent acts for a person.
+isolated function delegationOf(string authorization) returns Delegation|error {
+    [jwt:Header, jwt:Payload] [_, p] = check jwt:decode(bearerOf(authorization));
+    anydata act = p["act"];
+    anydata actor = act is map<anydata> ? act["sub"] : ();
+    if p["grant_type"] != "urn:ietf:params:oauth:grant-type:token-exchange" || actor !is string {
+        return error("draft notes need a delegated (on-behalf-of) token: the agent writes them for a clinician");
+    }
+    if actor != noteActor {
+        return error(string `actor '${actor}' may not draft notes`);
+    }
+    anydata un = p["username"];
+    anydata nm = p["name"];
+    return {username: un is string ? un : p.sub ?: "unknown", name: nm is string ? nm : (un is string ? un : "clinician"), actor};
+}
+
+isolated function draftDocument(DraftNoteRequest req, Delegation d) returns json {
+    string now = time:utcToString(time:utcNow());
+    return {
+        resourceType: "DocumentReference",
+        meta: {tag: [{system: NOTE_TAG_SYSTEM, code: NOTE_TAG, display: "Drafted by the clinical assistant (AI) for a clinician"}]},
+        status: "current",
+        docStatus: "preliminary",
+        'type: {coding: [{system: "http://loinc.org", code: "11506-3", display: "Progress note"}], text: "Progress note (draft)"},
+        subject: {reference: "Patient/" + req.patientId},
+        date: now,
+        author: [{display: d.name + " (" + d.username + ")"}, {display: "Clinical assistant (AI agent, " + d.actor + ")"}],
+        description: string `Draft by the clinical assistant on behalf of ${d.name} (ThunderID token exchange). Needs review.`,
+        content: [{attachment: {contentType: "text/plain; charset=utf-8", title: "Draft progress note",
+            data: req.text.toBytes().toBase64(), creation: now}}]
+    };
+}
+
+isolated function toNote(json r) returns DraftNote|error {
+    json[] authors = check r.author.ensureType();
+    json[] content = check r.content.ensureType();
+    string b64 = check content[0].attachment.data;
+    byte[] bytes = check array:fromBase64(b64);
+    string subject = check r.subject.reference;
+    return {
+        id: check r.id,
+        patientId: subject.startsWith("Patient/") ? subject.substring(8) : subject,
+        status: (check r.docStatus) == "preliminary" ? "draft" : check r.docStatus,
+        date: check r.date,
+        clinician: authors.length() > 0 ? check authors[0].display : "",
+        actor: authors.length() > 1 ? check authors[1].display : "",
+        text: check string:fromBytes(bytes)
+    };
 }

@@ -28,9 +28,12 @@ Summaries: search Condition, MedicationRequest, AllergyIntolerance, Encounter an
 Patient id. Keep results small: "_count" at most 20, "_sort" "-date" where it applies, and response_filter_fhirpaths
 (for example ["Condition.code.text", "Condition.clinicalStatus.coding.code", "Condition.onsetDateTime"]).
 Never use the $everything operation.
-Writing: you do not decide what you may write; the platform does. When asked to record, add or change data, call the
-create or update tool with a valid FHIR resource for that patient, and report the outcome. If the platform refuses the
-call, say plainly which action was blocked and that you do not have permission for it; do not retry it.
+Notes: when the clinician asks to note, document, record or draft something in free text, call draftClinicalNote with
+the patient id and a concise clinical note. It is saved as a DRAFT on the clinician's behalf for them to review; say so,
+and say who it was written for. If it is refused, say plainly that the clinician's rights do not allow it.
+Other writes (allergies, conditions, observations, medications): you do not decide what you may write; the platform
+does. Call the create or update tool with a valid FHIR resource for that patient and report the outcome. If the
+platform refuses the call, say plainly which action was blocked and that you do not have permission; do not retry it.
 Summaries are clinical: active problems, current medications, allergies, recent encounters and key observations with
 values and dates. Start with one line naming the patient exactly as the clinician did, then age and sex. Leave out
 addresses, phone numbers and identifiers.
@@ -64,7 +67,7 @@ isolated function clinicalAgent() returns ai:Agent|error {
     ai:Agent a = check new ({
         systemPrompt: {role: "Clinical decision-support assistant", instructions: INSTRUCTIONS},
         model,
-        tools: [fhir],
+        tools: [fhir, draftClinicalNote],
         maxIter,
         // Stateless: every turn is [system, clinician message, tool loop]. The gateway's PII guardrail masks the
         // clinician message at $.messages[1].content in every model call of the turn; earlier turns are never
@@ -81,7 +84,9 @@ isolated function clinicalAgent() returns ai:Agent|error {
 service / on new http:Listener(port) {
     resource function get health() returns map<string> => {status: "ok"};
 
-    resource function post chat(ChatRequest req) returns ChatResponse|http:InternalServerError {
+    // X-User-Token: the signed-in clinician's ThunderID token, sent by the clinic API (Act 5, see obo_notes.bal).
+    resource function post chat(ChatRequest req, @http:Header {name: "X-User-Token"} string? userToken)
+            returns ChatResponse|http:InternalServerError {
         do {
             ai:Agent agent = check clinicalAgent();
             string? pid = req.patientId;
@@ -90,7 +95,7 @@ service / on new http:Listener(port) {
             string query = pid is string && pid.matches(re `[A-Za-z0-9\-.]{1,64}`)
                 ? string `Today is ${today}. Patient in context: Patient/${pid}.${"\n"}${req.message}`
                 : string `Today is ${today}.${"\n"}${req.message}`;
-            string reply = check agent.run(query, sessionId = req.sessionId ?: "default");
+            string reply = check agent.run(query, req.sessionId ?: "default", clinicianContext(userToken));
             return {reply};
         } on fail error e {
             string? blocked = platformRefusal(e);

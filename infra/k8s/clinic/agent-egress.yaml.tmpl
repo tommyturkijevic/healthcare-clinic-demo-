@@ -1,0 +1,22 @@
+# Act 5: lets the clinical agent's pods (Agent Manager's data-plane namespace for project "clinic") call the clinic
+# API in namespace clinic, to store a draft note with an on-behalf-of token. Agent Manager's own sandbox policy allows
+# DNS, port 8090 (ThunderID is reached there), its gateways and public 80/443 only. NetworkPolicies are additive:
+# this adds one destination and changes nothing else. Applied by infra/k8s/deploy.sh agentnet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: clinic-agent-to-clinic-api
+  namespace: __AGENT_NS__
+spec:
+  podSelector:
+    matchLabels:
+      openchoreo.dev/component: clinical-agent
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: clinic }
+          podSelector:
+            matchLabels: { app: fhir-facade }
+      ports:
+        - { port: 8080, protocol: TCP }

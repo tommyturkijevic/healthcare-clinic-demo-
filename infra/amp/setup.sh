@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|all]
 #   guardrails [--token-limit N/DUR] [--log-payload]: Phase 4 policies on the agent's LLM route (no redeploy)
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
@@ -220,6 +220,20 @@ NAMES_END
     | sed 's/^/✓ clinical-agent LLM guardrails: /'
 }
 
+# Agent environment: the OpenRouter model, and (Act 5) the agent's ThunderID client secret as a SENSITIVE value
+# (Agent Manager stores it in its KV store and syncs it as a secret). PUT replaces all user-managed env vars.
+agentenv() {
+  python3 - > "$TMP/env.json" <<'ENV_END'
+import json
+env = dict(l.strip().split("=", 1) for l in open(".env") if "=" in l and not l.startswith("#"))
+print(json.dumps({"environmentName": "default", "env": [
+    {"key": "BAL_CONFIG_VAR_LLMMODEL", "value": env["OPENROUTER_MODEL"]},
+    {"key": "BAL_CONFIG_VAR_OBOCLIENTSECRET", "value": env["CLINIC_AGENT_OBO_SECRET"], "isSensitive": True}]}))
+ENV_END
+  api -X PUT "/orgs/{org}/projects/$PROJECT/agents/clinical-agent/configurations" --input "$TMP/env.json" >/dev/null
+  echo "✓ clinical-agent env: LLM model, ThunderID client secret (sensitive)"
+}
+
 case "${1:-all}" in
   login) login ;;
   project) login; project ;;
@@ -230,6 +244,7 @@ case "${1:-all}" in
   mcp) login; mcp ;;
   settings) login; settings ;;
   guardrails) shift; login; guardrails "$@" ;;
-  all) login; project; provider; agent; mcp; settings; guardrails ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|all]"; exit 2 ;;
+  agentenv) login; agentenv ;;
+  all) login; project; provider; agent; agentenv; mcp; settings; guardrails ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|all]"; exit 2 ;;
 esac

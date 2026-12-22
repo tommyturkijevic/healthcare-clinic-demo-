@@ -44,3 +44,9 @@ tr.selected, tr.selected:hover { background: #e8f0fe; }
 .md ul { margin: .2rem 0 .4rem 1.1rem; padding: 0; }
 .ask { display: flex; gap: .5rem; }
 .ask input { flex: 1; border: 1px solid #d0d5dd; border-radius: 6px; padding: .45rem .6rem; font: inherit; }
+
+/* Act 5: draft notes written on the clinician's behalf */
+.notes .note { border-top: 1px solid #e5e7eb; padding: 8px 0 4px; }
+.notes .note p { margin: 4px 0 0; white-space: pre-wrap; font-size: 0.92rem; }
+.notes .note-meta { font-size: 0.8rem; color: #4b5563; }
+.notes .pill { background: #fef3c7; color: #92400e; border-radius: 999px; padding: 1px 8px; font-weight: 600; font-size: 0.75rem; }

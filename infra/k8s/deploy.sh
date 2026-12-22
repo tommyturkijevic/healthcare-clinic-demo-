@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Clinic workloads in AMP's k3d cluster (namespace clinic). Idempotent.
-#   infra/k8s/deploy.sh [all|thunderid|hapi|fhirmcp|facade|status]
+#   infra/k8s/deploy.sh [all|thunderid|hapi|fhirmcp|facade|agentnet|status]
+# agentnet touches only the clinic agent's own Agent Manager namespace (label openchoreo.dev/project=clinic).
 # Never touches other namespaces (alvkulla shares this cluster).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -79,10 +80,19 @@ fhirmcp() {
 
 status() { $K -n $NS get pods,svc,httproute; }
 
+# Act 5: egress from the clinical agent to the clinic API (one additive NetworkPolicy in the agent's namespace).
+agentnet() {
+  local ns; ns="$($K get ns -l openchoreo.dev/project=clinic,openchoreo.dev/environment=default -o name | head -1 | cut -d/ -f2)"
+  [ -n "$ns" ] || { echo "✗ no Agent Manager namespace for project clinic yet (create the agent first)"; return 1; }
+  sed "s/__AGENT_NS__/$ns/" infra/k8s/clinic/agent-egress.yaml.tmpl | $K apply -f - >/dev/null
+  echo "✓ clinical agent ($ns) may call the clinic API (port 8080)"
+}
+
 case "${1:-all}" in
   all) thunderid; hapi; fhirmcp; facade ;;
   fhirmcp) fhirmcp ;;
   facade) facade ;;
+  agentnet) agentnet ;;
   hapi) hapi ;;
   thunderid) thunderid ;;
   status) status ;;

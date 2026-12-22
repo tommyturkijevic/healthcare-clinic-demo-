@@ -1,4 +1,4 @@
-import { useState, type ReactElement } from "react";
+import { useEffect, useState, type ReactElement } from "react";
 import { loadConfig } from "./config";
 
 export type SelectedPatient = { id: string; name: string } | null;
@@ -36,6 +36,7 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [session] = useState(() => crypto.randomUUID());
+  const [notesVersion, setNotesVersion] = useState(0);
 
   async function ask(message: string) {
     if (!message.trim() || busy) return;
@@ -51,6 +52,7 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.message ?? `Assistant error (${r.status})`);
       setTurns((t) => [...t, { role: "agent", text: body.reply }]);
+      setNotesVersion((v) => v + 1);
     } catch (e) {
       setTurns((t) => [...t, { role: "agent", text: String((e as Error).message ?? e), error: true }]);
     } finally {
@@ -59,6 +61,7 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
   }
 
   return (
+    <>
     <section className="card assistant" data-testid="assistant">
       <div className="card-head">
         <h2>Clinical assistant</h2>
@@ -82,6 +85,41 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
         <input data-testid="ask-input" value={input} onChange={(e) => setInput(e.target.value)} placeholder="Ask the assistant…" disabled={busy} />
         <button type="submit" data-testid="ask-send" disabled={busy || !input.trim()}>Send</button>
       </form>
+    </section>
+    <DraftNotes patient={patient} getAccessToken={getAccessToken} version={notesVersion} />
+    </>
+  );
+}
+
+type DraftNote = { id: string; status: string; date: string; clinician: string; actor: string; text: string };
+
+// Act 5: drafts the agent wrote on the clinician's behalf (ThunderID token exchange), read back from FHIR.
+function DraftNotes({ patient, getAccessToken, version }: { patient: SelectedPatient; getAccessToken: () => Promise<string>; version: number }) {
+  const [notes, setNotes] = useState<DraftNote[]>([]);
+  useEffect(() => {
+    if (!patient) { setNotes([]); return; }
+    let cancelled = false;
+    (async () => {
+      const [{ apiBaseUrl }, token] = await Promise.all([loadConfig(), getAccessToken()]);
+      const r = await fetch(new URL(`/notes?patient=${encodeURIComponent(patient.id)}`, apiBaseUrl), { headers: { Authorization: `Bearer ${token}` } });
+      if (r.ok && !cancelled) setNotes(await r.json());
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [patient, version]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!patient) return null;
+  return (
+    <section className="card notes" data-testid="draft-notes">
+      <div className="card-head">
+        <h2>Draft notes <span className="count" data-testid="note-count">{notes.length}</span></h2>
+        <span className="badge" title="Written by the agent with an on-behalf-of token from ThunderID">On behalf of</span>
+      </div>
+      {notes.length === 0 && <p className="muted">No drafts. Ask the assistant to note something: it writes a draft for you, with your delegated rights.</p>}
+      {notes.slice(0, 3).map((n) => (
+        <article key={n.id} className="note" data-testid="draft-note">
+          <div className="note-meta"><span className="pill">Draft</span> {new Date(n.date).toLocaleString()} · for <b>{n.clinician}</b> · by {n.actor}</div>
+          <p>{n.text}</p>
+        </article>
+      ))}
     </section>
   );
 }

@@ -118,6 +118,43 @@ permissions:
 assignments:
   - { id: clinic-nurses, type: group }
 ---
+# --- Act 5: the clinical agent's identity in THIS trust domain (OBO writes on a clinician's behalf) -----------
+# Agent Manager gives the agent a separate AgentID for its MCP tools (AMP's own Thunder). Here the agent is a first-class
+# ThunderID agent that may exchange a signed-in clinician's token (RFC 8693, with its own token as actor_token).
+# The issued token: sub = the clinician, act.sub = this agent, scopes = clinician's ∩ this agent's role (notes:draft).
+resource_type: agent
+id: clinic-clinical-agent
+name: Clinical assistant
+description: "Clinic decision-support agent (built and run by WSO2 Agent Manager). Drafts notes on behalf of a clinician, never final."
+ouHandle: default
+type: default
+logoUrl: "emoji:🩺"
+attributes: { modelProvider: custom, model: "{{OPENROUTER_MODEL}}", function: assistant }   # OpenRouter is not in the enum
+allowedUserTypes: [Person]
+inboundAuthConfig:
+  - type: oauth2
+    config:
+      clientId: clinical-agent
+      clientSecret: "{{CLINIC_AGENT_OBO_SECRET}}"
+      grantTypes: [client_credentials, "urn:ietf:params:oauth:grant-type:token-exchange"]
+      tokenEndpointAuthMethod: client_secret_basic
+      publicClient: false
+      token:
+        accessToken:
+          clientConfig: { validityPeriod: 300, attributes: [name] }
+          userConfig: { validityPeriod: 300, attributes: [name, username, roles] }
+---
+resource_type: role
+id: clinic-role-clinical-agent
+name: Clinical assistant (agent)
+description: "The most the agent may ever do for a clinician - draft notes. No reads, no final writes."
+ouHandle: default
+permissions:
+  - resourceServerId: clinic-api-rs
+    permissions: [notes:draft]
+assignments:
+  - { id: clinic-clinical-agent, type: agent }
+---
 # --- the clinic SPA (public client, authorization code + PKCE) ------------------------------------------------
 resource_type: application
 id: clinic-spa

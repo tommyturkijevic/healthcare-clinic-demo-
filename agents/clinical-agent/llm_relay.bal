@@ -66,6 +66,11 @@ isolated function redactToolCall(json tc) returns json {
     }
     string redacted = redactIdentifiers(args);
     json|error parsed = redacted.fromJsonString();
+    // A drafted note may carry names the gateway restored; the model has no need to see its own note text again.
+    if fn["name"] == "draftClinicalNote" && parsed is map<json> && parsed.hasKey("text") {
+        parsed["text"] = "[note text omitted]";
+        redacted = parsed.toJsonString();
+    }
     if parsed is map<json> && parsed["type"] == "Patient" && parsed["searchParam"] is map<json> {
         map<json> sp = <map<json>>parsed["searchParam"];
         if sp.keys().some(k => k != "_id" && k != "id" && k != "_count") {
