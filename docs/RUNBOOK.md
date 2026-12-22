@@ -102,9 +102,11 @@ Thunder. With Tommy's OK (shared platform): back up and delete the org's row in 
 (DB password from secret `amp-postgresql`, never printed), then create a monitor: AMP regenerates the client secret.
 LLM-judge evaluators need an OpenAI / Anthropic / Google / Groq / Mistral key (none configured).
 
-## Shut down
+## Start and shut down
 
 ```bash
+./up.sh            # start Colima + k3d if needed, wait for Agent Manager, clinic services and the agent,
+                   # reset the guardrail policy, start the clinic app (5175); safe to run any time
 ./down.sh          # stop the clinic app (5175) and the agent-manager Colima VM: frees its 16 GB, deletes nothing
 ./down.sh --app    # stop only the clinic app's dev server
 colima start --profile agent-manager   # bring everything back (pods restart by themselves), then demorun/run.sh
