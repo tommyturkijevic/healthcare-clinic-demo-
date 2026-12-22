@@ -8,9 +8,12 @@ demorun/run.sh                       # checks the stack, starts the SPA if neede
 DEMO_SPEED=1.3 demorun/run.sh        # slower (1 = normal, 0.7 = faster)
 DEMO_SKIP_CONSOLE=1 demorun/run.sh   # only the clinic app (Acts 1-2), no Agent Manager tour
 DEMO_HOLD=20 demorun/run.sh          # keep the window open 20 s at the end
+DEMO_WINDOW=maximized demorun/run.sh # maximized window with tabs and address bar (default: fullscreen)
+DEMO_WINDOW=fixed demorun/run.sh     # 1440×960 window at the top-left (the earlier layout)
 ```
 
-Uses the installed Google Chrome (no browser download). Window 1440×960 at the top-left of the screen.
+Uses the installed Google Chrome (no browser download). By default Chrome opens **full screen** (macOS: its own
+Space, no tabs or address bar); pages fill the screen. Record that Space, or use `DEMO_WINDOW=maximized`.
 Credentials come from `../.env` (Dr. Lind) and are only typed into password fields; Agent Manager uses its dev
 default `admin`/`admin`. Takes about 5–6 minutes; agent turns vary (typically 10–40 s).
 

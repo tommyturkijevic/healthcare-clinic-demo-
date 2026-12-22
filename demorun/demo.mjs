@@ -26,11 +26,22 @@ async function say(page, n, ms = 5500) {
   await wait(page, ms);
 }
 
+// Window: DEMO_WINDOW=fullscreen (default: no tabs or address bar), maximized, or fixed (1440x960, as before).
+const WINDOW = process.env.DEMO_WINDOW || "fullscreen";
+const HEADLESS = process.env.DEMO_HEADLESS === "1";
+const windowArgs = HEADLESS || WINDOW === "fixed" ? ["--window-size=1440,960", "--window-position=0,0"]
+  : WINDOW === "maximized" ? ["--start-maximized"] : ["--start-fullscreen"];
 const browser = await chromium.launch({
-  channel: process.env.PW_CHANNEL || "chrome", headless: process.env.DEMO_HEADLESS === "1", slowMo: 120 * SPEED,
-  args: ["--window-size=1440,960", "--window-position=0,0"],
+  channel: process.env.PW_CHANNEL || "chrome", headless: HEADLESS, slowMo: 120 * SPEED,
+  args: windowArgs,
 });
-const context = await browser.newContext({ viewport: { width: 1440, height: 860 } });
+// viewport null = pages fill the real window (fullscreen/maximized); fixed keeps the old 1440x860.
+const context = await browser.newContext({ viewport: HEADLESS || WINDOW === "fixed" ? { width: 1440, height: 860 } : null });
+// A point at a fraction of the current window (mouse positions for scrolling must follow the window size).
+async function at(page, fx, fy) {
+  const [w, h] = await page.evaluate(() => [window.innerWidth, window.innerHeight]);
+  return [Math.round(w * fx), Math.round(h * fy)];
+}
 const page = await context.newPage();
 
 // ── Opening ───────────────────────────────────────────────────────────────────────────────────────────────
@@ -131,7 +142,7 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
     await security.click(); await wait(amp, 2000);
     const scopes = amp.getByRole("tab", { name: "Scopes" });
     if (await scopes.count()) { await scopes.click(); await wait(amp, 1500); }
-    await amp.mouse.move(860, 600);
+    await amp.mouse.move(...(await at(amp, 0.6, 0.7)));   // over the Security panel
     for (let i = 0; i < 10; i++) { await amp.mouse.wheel(0, 45); await amp.waitForTimeout(60); }
     await wait(amp, 1500);
   }
@@ -152,7 +163,7 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
       await createSpan.click();
       await amp.getByText("Output Messages").first().waitFor({ timeout: 20000 }).catch(() => {});
       await wait(amp, 2000);
-      await amp.mouse.move(1110, 600);   // the span's detail pane: scroll to its output (the 403)
+      await amp.mouse.move(...(await at(amp, 0.78, 0.7)));   // the span's detail pane: scroll to its output (the 403)
       for (let i = 0; i < 8; i++) { await amp.mouse.wheel(0, 45); await amp.waitForTimeout(70); }
       await say(amp, { kicker: "Evidence", title: "The refused write, on record", body: "The agent tried to <b>create</b> an Observation (input on the right). Agent Manager's MCP proxy answered <b>403</b>: not granted to its AgentID role. Nothing reached FHIR.", target: createSpan, where: "bl" }, 9000);
     }

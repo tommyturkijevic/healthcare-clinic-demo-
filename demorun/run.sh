@@ -2,6 +2,7 @@
 # Run the recorded demo walkthrough. Start your screen recording first, then run: demorun/run.sh
 #   DEMO_SPEED=1.3 demorun/run.sh     slower (1 = normal, 0.7 = faster)
 #   DEMO_SKIP_CONSOLE=1 demorun/run.sh  only the clinic app (Acts 1-2)
+#   DEMO_WINDOW=maximized|fixed demorun/run.sh  (default: fullscreen)
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
@@ -16,6 +17,6 @@ if ! ok http://localhost:5175/; then
   (cd "$ROOT/spa/clinic-spa" && nohup npx vite --host 127.0.0.1 > /tmp/clinic-spa.log 2>&1 &)
   for _ in $(seq 1 30); do ok http://localhost:5175/ && break; sleep 1; done
 fi
-echo "▶ demo starting (speed ${DEMO_SPEED:-1}); a Chrome window opens in 2 s"
+echo "▶ demo starting (speed ${DEMO_SPEED:-1}, window ${DEMO_WINDOW:-fullscreen}); Chrome opens in 2 s"
 sleep 2
 node demo.mjs
