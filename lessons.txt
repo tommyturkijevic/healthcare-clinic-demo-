@@ -79,3 +79,9 @@ What happened: Both clinical-agent builds failed to clone. The PAT and secret we
                runs single-threaded (--concurrent=1) with 540 ExternalSecrets piled up from old workflow runs.
 Fix / rule:    Compare ExternalSecret Ready time with the checkout pod's start time before blaming credentials.
                Shared-platform changes (like ESO concurrency) need Tommy's OK: they affect alvkulla too.
+
+[2026-12-22] [Phase 0] A plain `colima start` breaks image pulls for AMP agents
+What happened: After starting the agent-manager VM, the AMP-built agent pod sat in ImagePullBackOff:
+               the k3d node's /etc/hosts no longer had host.k3d.internal (the local registry on :10082).
+Fix / rule:    After every VM boot, re-add host.k3d.internal to the node's /etc/hosts and CoreDNS NodeHosts
+               (public-sector-demo up.sh does this). Our up.sh must do it too.
