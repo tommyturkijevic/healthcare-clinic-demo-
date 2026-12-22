@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clinic workloads in AMP's k3d cluster (namespace clinic). Idempotent.
-#   infra/k8s/deploy.sh [all|thunderid|hapi|facade|status]
+#   infra/k8s/deploy.sh [all|thunderid|hapi|fhirmcp|facade|status]
 # Never touches other namespaces (alvkulla shares this cluster).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -67,10 +67,18 @@ facade() {
   echo "✓ FHIR facade: http://api.clinic.localhost:8080 (ThunderID JWT required)"
 }
 
+fhirmcp() {
+  namespace
+  $K apply -f infra/k8s/clinic/fhir-mcp.yaml >/dev/null
+  $K -n $NS rollout status deploy/fhir-mcp --timeout=5m >/dev/null
+  echo "✓ FHIR MCP: http://fhir-mcp.$NS.svc.cluster.local:8000/mcp (in-cluster; agents go through the AMP MCP proxy)"
+}
+
 status() { $K -n $NS get pods,svc,httproute; }
 
 case "${1:-all}" in
-  all) thunderid; hapi; facade ;;
+  all) thunderid; hapi; fhirmcp; facade ;;
+  fhirmcp) fhirmcp ;;
   facade) facade ;;
   hapi) hapi ;;
   thunderid) thunderid ;;

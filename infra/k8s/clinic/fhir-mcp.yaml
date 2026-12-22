@@ -1,0 +1,33 @@
+# wso2/fhir-mcp-server (streamable HTTP on :8000/mcp) in front of HAPI. Agents reach it ONLY through the
+# AMP MCP proxy "clinic-fhir" (infra/amp/setup.sh mcp); there is no HTTPRoute.
+# Image: there is no 0.11.0 tag; :latest = 0.11.0 + 9 CI/README commits (rev 25a1e0b), pinned by digest.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: fhir-mcp, namespace: clinic, labels: { app: fhir-mcp } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: fhir-mcp } }
+  template:
+    metadata: { labels: { app: fhir-mcp } }
+    spec:
+      containers:
+        - name: fhir-mcp
+          image: ghcr.io/wso2/fhir-mcp-server@sha256:b030c7e183714b665197ac69c5024f2144ef74892bcfdb7cb8964df3335ee84f
+          ports: [{ containerPort: 8000, name: http }]
+          env:
+            - { name: FHIR_SERVER_BASE_URL, value: "http://hapi-fhir.clinic.svc.cluster.local:8080/fhir" }
+            - { name: FHIR_SERVER_DISABLE_AUTHORIZATION, value: "True" }   # HAPI has no auth; access is governed at the AMP MCP proxy
+            - { name: FHIR_MCP_HOST, value: "0.0.0.0" }
+            - { name: FHIR_MCP_PORT, value: "8000" }
+            - { name: FHIR_MCP_REQUEST_TIMEOUT, value: "30" }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { cpu: "1", memory: 384Mi }
+          readinessProbe: { tcpSocket: { port: http }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: fhir-mcp, namespace: clinic }
+spec:
+  selector: { app: fhir-mcp }
+  ports: [{ port: 8000, targetPort: http, name: http }]
