@@ -7,3 +7,4 @@ dist/
 target/
 .DS_Store
 services/synthea/output/
+infra/amp/bin/

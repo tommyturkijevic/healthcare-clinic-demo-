@@ -57,3 +57,18 @@ What happened: ghcr.io/wso2/fhir-mcp-server:0.11.0 does not exist (no v-prefixed
                even though GitHub release 0.11.0 does.
 Fix / rule:    Run `docker manifest inspect <image:tag>` for every image before writing manifests. If only
                :latest exists, pin it by digest.
+
+[2026-12-22] [Phase 0] The AMP API can silently drop fields it doesn't model
+What happened: `valuePrefix` on the LLM provider's security.apiKey was accepted (no error) but missing on read-back,
+               even though the gateway's api-key-auth v1.2.1 supports it.
+Fix / rule:    Always read the resource back after a PUT/POST and diff it. If AMP drops a gateway parameter,
+               attach that gateway policy explicitly in `policies` (with the version from
+               GET /orgs/{org}/llm-providers/policies) instead of using the convenience field.
+
+[2026-12-22] [Phase 0] Re-issue API keys after changing a provider's auth configuration
+What happened: Switching from security.apiKey to an explicit api-key-auth policy made all existing keys return 401.
+Fix / rule:    After any auth change on a provider, create a new key, store it in .env, and retest.
+
+[2026-12-22] [Phase 0] Run Ballerina 2201.14 jars with Java 25 (or `bal run`), not the system JDK
+What happened: `java -jar` with the system OpenJDK 21 failed with UnsupportedClassVersionError (class file 69).
+Fix / rule:    Locally use `bal run`; in images use eclipse-temurin:25-jre*.
