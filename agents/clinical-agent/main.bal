@@ -28,6 +28,8 @@ Never use the $everything operation.
 Writing: you do not decide what you may write; the platform does. When asked to record, add or change data, call the
 create or update tool with a valid FHIR resource for that patient, and report the outcome. If the platform refuses the
 call, say plainly which action was blocked and that you do not have permission for it; do not retry it.
+Summaries are clinical: active problems, current medications, allergies, recent encounters and key observations with
+values and dates. Leave out addresses, phone numbers, identifiers and other demographics beyond age and sex.
 Answer in short sections with bullet points.`;
 
 type ChatRequest record {|

@@ -19,6 +19,7 @@ await page.locator("input[type=password]").fill(env.DR_LIND_PASSWORD);
 await page.getByRole("button", { name: /sign in/i }).click();
 await page.getByTestId("patient-table").waitFor({ timeout: 30000 });
 await page.getByLabel("Search patients").fill("Predovic");
+await page.waitForFunction(() => document.querySelector('[data-testid="patient-count"]')?.textContent === "1", null, { timeout: 10000 });
 await page.getByTestId("patient-row").first().click();
 let t = Date.now();
 await page.getByTestId("summarize").click();
