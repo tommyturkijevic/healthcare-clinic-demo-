@@ -120,3 +120,21 @@ Fix / rule:    Before publishing ports, check `kubectl get gateway -A` listeners
 What happened: `npx playwright install chromium` hung for 10+ minutes and left a broken partial browser.
 Fix / rule:    Use the installed Google Chrome (`chromium.launch({ channel: "chrome" })`). Kill hung installers and
                delete partial caches.
+
+[2026-12-22] [Phase 2] Check a container's default database before trusting "it persists"
+What happened: HAPI's starter image defaults to in-memory H2; the data would be gone after every pod restart.
+Fix / rule:    Read the image's application.yaml at the exact tag; set the datasource explicitly and put it on a PVC.
+
+[2026-12-22] [Phase 2] A lock file that builds once can break the next build
+What happened: Ballerina wrote Dependencies.toml with data.csv 1.0.1, then refused to build with it, because
+               health.fhir.r4.parser 7.1.1 asks for 0.8.2 (0.x -> 1.x is a breaking jump). Locally and in Docker alike.
+Fix / rule:    Always build twice (fresh, then with the lock) before committing a Ballerina package. Prefer small
+               typed records + cloneWithType over heavy packages when only a few fields are needed.
+
+[2026-12-22] [Phase 2] The legacy Docker builder fails on a COPY glob that matches nothing
+What happened: `COPY Dependencies.toml* ./` broke when the file did not exist (BuildKit would have allowed it).
+Fix / rule:    Put the optional file in a COPY that always matches something: `COPY Ballerina.toml Dependencies.toml* *.bal ./`.
+
+[2026-12-22] [Phase 2] Server-side sort can use fields the user doesn't see
+What happened: HAPI `_sort=family` also sorts on maiden names, so the list looked unsorted.
+Fix / rule:    Sort on what is displayed. Look at the screenshot, not only the counts.

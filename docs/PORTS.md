@@ -13,3 +13,5 @@ _Started 2026-12-22. Runtime: everything in AMP's k3d cluster (Colima profile `a
 | Clinical agent | pod, ns `clinic` | via ingress/port-forward (9095 free) | planned |
 | FHIR facade | pod, ns `clinic` | via port-forward if needed (**9097**) | planned |
 | Clinical agent (AMP) | AMP data plane | http://default-default.am-gateway.localhost:19080/clinical-agent (X-API-Key) | live |
+| HAPI FHIR v9.0.0-1 | pod, ns `clinic` (svc `hapi-fhir:8080`) | in-cluster only; `services/synthea/load.sh` port-forwards to 18180 while loading | live |
+| Clinic FHIR facade | pod, ns `clinic` (svc `fhir-facade:8080`) | **http://api.clinic.localhost:8080** via AMP gateway-default HTTPRoute (replaces the planned host port 9097) | live |

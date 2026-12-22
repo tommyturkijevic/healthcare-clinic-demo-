@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Clinic workloads in AMP's k3d cluster (namespace clinic). Idempotent.
-#   infra/k8s/deploy.sh [all|thunderid|hapi|status]
+#   infra/k8s/deploy.sh [all|thunderid|hapi|facade|status]
 # Never touches other namespaces (alvkulla shares this cluster).
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -52,10 +52,26 @@ hapi() {
   echo "✓ HAPI FHIR R4: http://hapi-fhir.$NS.svc:8080/fhir (in-cluster only)"
 }
 
+# Build an image in the agent-manager VM and import it into k3d (no registry round-trip).
+image() { # image <name:tag> <context-dir>
+  DOCKER_CONTEXT=colima-agent-manager docker build -q -t "$1" "$2" >/dev/null 2>&1 || { DOCKER_CONTEXT=colima-agent-manager docker build -t "$1" "$2" 2>&1 | grep -E "ERROR|error" ; return 1; }
+  k3d image import "$1" -c amp-local >/dev/null 2>&1
+}
+
+facade() {
+  namespace
+  image clinic/fhir-facade:dev services/fhir-facade
+  $K apply -f infra/k8s/clinic/fhir-facade.yaml >/dev/null
+  $K -n $NS rollout restart deploy/fhir-facade >/dev/null
+  $K -n $NS rollout status deploy/fhir-facade --timeout=5m >/dev/null
+  echo "✓ FHIR facade: http://api.clinic.localhost:8080 (ThunderID JWT required)"
+}
+
 status() { $K -n $NS get pods,svc,httproute; }
 
 case "${1:-all}" in
-  all) thunderid; hapi ;;
+  all) thunderid; hapi; facade ;;
+  facade) facade ;;
   hapi) hapi ;;
   thunderid) thunderid ;;
   status) status ;;

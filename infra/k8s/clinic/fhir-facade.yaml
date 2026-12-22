@@ -1,0 +1,37 @@
+# Clinic FHIR facade (Ballerina) - the browser's only clinic API. ThunderID JWT required on every data call.
+apiVersion: apps/v1
+kind: Deployment
+metadata: { name: fhir-facade, namespace: clinic, labels: { app: fhir-facade } }
+spec:
+  replicas: 1
+  selector: { matchLabels: { app: fhir-facade } }
+  template:
+    metadata: { labels: { app: fhir-facade } }
+    spec:
+      containers:
+        - name: facade
+          image: clinic/fhir-facade:dev       # built in the VM and `k3d image import`ed by infra/k8s/deploy.sh
+          imagePullPolicy: Never
+          ports: [{ containerPort: 8080, name: http }]
+          resources:
+            requests: { cpu: 50m, memory: 192Mi }
+            limits: { cpu: "1", memory: 512Mi }
+          readinessProbe: { httpGet: { path: /health, port: http }, periodSeconds: 10 }
+---
+apiVersion: v1
+kind: Service
+metadata: { name: fhir-facade, namespace: clinic }
+spec:
+  selector: { app: fhir-facade }
+  ports: [{ port: 8080, targetPort: http, name: http }]
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata: { name: fhir-facade, namespace: clinic }
+spec:
+  parentRefs:
+    - { group: gateway.networking.k8s.io, kind: Gateway, name: gateway-default, namespace: openchoreo-control-plane }
+  hostnames: [api.clinic.localhost]
+  rules:
+    - matches: [{ path: { type: PathPrefix, value: / } }]
+      backendRefs: [{ name: fhir-facade, port: 8080 }]

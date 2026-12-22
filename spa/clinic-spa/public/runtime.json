@@ -2,5 +2,6 @@
   "baseUrl": "http://idp.clinic.localhost:8080",
   "clientId": "clinic-spa",
   "scopes": ["openid", "profile", "patients:read", "notes:draft"],
-  "resource": "http://clinic.localhost/api"
+  "resource": "http://clinic.localhost/api",
+  "apiBaseUrl": "http://api.clinic.localhost:8080"
 }

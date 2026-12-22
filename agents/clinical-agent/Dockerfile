@@ -2,8 +2,8 @@
 FROM ballerina/ballerina:2201.14.1 AS build
 USER root
 WORKDIR /src
-COPY Ballerina.toml *.bal ./
-COPY Dependencies.toml* ./
+# Dependencies.toml (if present) is the lock generated in this image: services/*/lock.sh
+COPY Ballerina.toml Dependencies.toml* *.bal ./
 RUN bal build
 
 FROM eclipse-temurin:25-jre-alpine

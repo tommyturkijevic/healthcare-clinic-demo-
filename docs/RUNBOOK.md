@@ -31,3 +31,15 @@ node tools/ui-check/signin.mjs    # headless sign-in check for Dr. Lind and Nurs
 
 Users (synthetic): Dr. Lind (`lind`, Physician: patients:read + notes:draft), Nurse Kim (`kim`, Nurse: patients:read). Passwords are in `.env`.
 Changing the bootstrap: the chart's setup job runs on first install only. To re-import changed resources, uninstall and reinstall the release (SQLite on a PVC; `helm uninstall thunderid -n clinic && kubectl -n clinic delete pvc -l app.kubernetes.io/instance=thunderid`) or edit in the console. `# verify` the cleanest path when we first need it.
+
+## Patient data (Phase 2)
+
+```bash
+infra/k8s/deploy.sh hapi                 # HAPI FHIR v9.0.0-1, H2 file DB on PVC hapi-data
+services/synthea/generate.sh             # 50 synthetic patients (fixed seeds), needs JDK 17+
+python3 -I services/synthea/overlay.py   # + Skatteverket test personnummer + MRN -> output/fhir-overlay, output/cohort.csv
+services/synthea/load.sh                 # POST bundles to HAPI (temporary port-forward 18180)
+infra/k8s/deploy.sh facade               # build image in the VM, k3d image import, deploy; http://api.clinic.localhost:8080
+```
+
+Reset the data: `kubectl -n clinic delete deploy/hapi-fhir pvc/hapi-data`, then `deploy.sh hapi` and `load.sh` again.

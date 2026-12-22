@@ -1,11 +1,65 @@
 import { SignedIn, SignedOut, SignInButton, SignOutButton, useThunderID } from "@thunderid/react";
 import { useEffect, useState } from "react";
+import { loadConfig } from "./config";
 
 type Claims = { sub?: string; name?: string; username?: string; roles?: string[]; scope?: string; aud?: string | string[]; iss?: string; exp?: number };
 
 function decode(token: string): Claims {
   const p = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
   return JSON.parse(decodeURIComponent(atob(p).split("").map((c) => "%" + c.charCodeAt(0).toString(16).padStart(2, "0")).join("")));
+}
+
+type Patient = { id: string; name: string; gender?: string; birthDate?: string; mrn?: string; personnummer?: string };
+
+// Patient list via the clinic FHIR facade (ThunderID token, patients:read). The browser never talks to HAPI.
+function Patients({ getAccessToken }: { getAccessToken: () => Promise<string> }) {
+  const [patients, setPatients] = useState<Patient[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  useEffect(() => {
+    const ctl = new AbortController();
+    const t = setTimeout(async () => {
+      try {
+        const [{ apiBaseUrl }, token] = await Promise.all([loadConfig(), getAccessToken()]);
+        const url = new URL("/patients", apiBaseUrl);
+        if (query.trim()) url.searchParams.set("name", query.trim());
+        const r = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, signal: ctl.signal });
+        if (!r.ok) throw new Error(r.status === 401 || r.status === 403 ? `Not allowed (${r.status})` : `Patient search failed (${r.status})`);
+        setPatients(await r.json()); setError(null);
+      } catch (e) {
+        if (!ctl.signal.aborted) setError(String((e as Error).message ?? e));
+      }
+    }, query ? 250 : 0);
+    return () => { clearTimeout(t); ctl.abort(); };
+  }, [getAccessToken, query]);
+
+  return (
+    <section className="card patients">
+      <div className="card-head">
+        <h2>Patients {patients && <span className="count" data-testid="patient-count">{patients.length}</span>}</h2>
+        <input type="search" placeholder="Search by name" value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Search patients" />
+      </div>
+      {error && <p className="error" data-testid="patients-error">{error}</p>}
+      {!patients && !error && <p className="muted">Loading…</p>}
+      {patients && (
+        <div className="table-wrap">
+          <table data-testid="patient-table">
+            <thead><tr><th>Name</th><th>Born</th><th>Sex</th><th>MRN</th><th>Personnummer</th></tr></thead>
+            <tbody>
+              {patients.map((p) => (
+                <tr key={p.id}>
+                  <td>{p.name}</td><td>{p.birthDate ?? "—"}</td><td>{p.gender ?? "—"}</td>
+                  <td className="mono">{p.mrn ?? "—"}</td><td className="mono">{p.personnummer ?? "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="muted small">Synthetic patients (Synthea). Personnummer are Skatteverket test numbers.</p>
+    </section>
+  );
 }
 
 function Shell() {
@@ -28,10 +82,7 @@ function Shell() {
         </div>
       </header>
       <main>
-        <section className="card">
-          <h2>Patients</h2>
-          <p className="muted">The patient list (Synthea, synthetic data only) arrives in Phase 2.</p>
-        </section>
+        <Patients getAccessToken={getAccessToken} />
         <section className="card">
           <h2>Your access</h2>
           {error && <p className="error">{error}</p>}
