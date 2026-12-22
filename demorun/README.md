@@ -1,0 +1,28 @@
+# demorun: recorded walkthrough
+
+A Playwright script that drives the clinic demo **in a visible Chrome window at viewing speed**, with on-screen
+notes that explain each feature. Start your screen recording, then:
+
+```bash
+demorun/run.sh                       # checks the stack, starts the SPA if needed, runs the walkthrough
+DEMO_SPEED=1.3 demorun/run.sh        # slower (1 = normal, 0.7 = faster)
+DEMO_SKIP_CONSOLE=1 demorun/run.sh   # only the clinic app (Acts 1-2), no Agent Manager tour
+DEMO_HOLD=20 demorun/run.sh          # keep the window open 20 s at the end
+```
+
+Uses the installed Google Chrome (no browser download). Window 1440×960 at the top-left of the screen.
+Credentials come from `../.env` (Dr. Lind) and are only typed into password fields; Agent Manager uses its dev
+default `admin`/`admin`. Takes about 5–6 minutes; agent turns vary (typically 10–40 s).
+
+**Storyline**
+
+| Part | What is shown |
+|---|---|
+| Opening | Title card |
+| Act 1 | ThunderID sign-in (PKCE), token permissions and audience, 50 Synthea patients via the clinic API, synthetic personnummer/MRN, search and select |
+| Act 2 | "Summarize" → agent built and deployed by Agent Manager, LLM via the AI Gateway, FHIR via the MCP proxy with the AgentID (read-only). Then a write request → the agent calls `create`, the MCP proxy refuses it (403) |
+| Agent Manager | Agent overview, LLM and tool configuration, AgentID and its read-only role, the Clinic FHIR MCP server and its tool scopes, traces of the run just made |
+| Closing | What comes next (guardrails, OBO, evaluations) |
+
+The notes are added to the page by `overlay.mjs` (caption card, highlight ring, chapter cards); edit the text in
+`demo.mjs`.

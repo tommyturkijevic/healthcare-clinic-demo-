@@ -1,0 +1,165 @@
+// Recorded walkthrough of the healthcare clinic demo at viewing speed, with on-screen notes.
+//   demorun/run.sh            (checks the stack, starts the SPA if needed, then runs this)
+// Environment: DEMO_SPEED (1 = normal; 1.5 = slower; 0.6 = faster), DEMO_HOLD (seconds to keep the
+// browser open at the end, default 8), DEMO_SKIP_CONSOLE=1 (skip the Agent Manager tour).
+// Synthetic data only. Credentials come from ../.env and are only typed into password fields.
+import { chromium } from "playwright";
+import { readFileSync } from "node:fs";
+import { note, clearNote, chapter } from "./overlay.mjs";
+
+const env = Object.fromEntries(readFileSync(new URL("../.env", import.meta.url), "utf8").split("\n")
+  .filter((l) => l.includes("=") && !l.startsWith("#")).map((l) => [l.slice(0, l.indexOf("=")), l.slice(l.indexOf("=") + 1)]));
+const SPA = process.env.SPA_URL || "http://localhost:5175";
+const AMP = "http://console.amp.localhost:8080";
+const AGENT = "/org/default/project/clinic/agents/clinical-agent";
+const SPEED = Number(process.env.DEMO_SPEED || 1);
+const PATIENT = { search: "Predovic", name: "Alia Predovic" };
+
+const wait = (page, ms) => page.waitForTimeout(ms * SPEED);
+const type = async (locator, text) => { await locator.click(); await locator.pressSequentially(text, { delay: 70 * SPEED }); };
+// Verification switches (not for recording): DEMO_HEADLESS=1 runs without a window, DEMO_SHOTS=<dir> saves a
+// screenshot at every note.
+const SHOTS = process.env.DEMO_SHOTS; let shot = 0;
+async function say(page, n, ms = 5500) {
+  await note(page, n);
+  if (SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${SHOTS}/${String(++shot).padStart(2, "0")}.png`, timeout: 8000 }).catch(() => console.log("no screenshot", shot)); }
+  await wait(page, ms);
+}
+
+const browser = await chromium.launch({
+  channel: process.env.PW_CHANNEL || "chrome", headless: process.env.DEMO_HEADLESS === "1", slowMo: 120 * SPEED,
+  args: ["--window-size=1440,960", "--window-position=0,0"],
+});
+const context = await browser.newContext({ viewport: { width: 1440, height: 860 } });
+const page = await context.newPage();
+
+// ── Opening ───────────────────────────────────────────────────────────────────────────────────────────────
+await page.goto(SPA);
+await chapter(page, { kicker: "WSO2 Agent Manager · ThunderID · FHIR", title: "An agentic clinic, governed end to end",
+  body: "A clinician signs in, works with synthetic patients, and asks an AI assistant that is built, deployed and governed by WSO2 Agent Manager." }, 6000 * SPEED);
+
+// ── Act 1: sign-in and the patient list ───────────────────────────────────────────────────────────────────
+await chapter(page, { kicker: "Act 1", title: "Clinician sign-in", body: "Dr. Lind signs in with ThunderID. The app only ever holds a short-lived token for the clinic API." }, 4500 * SPEED);
+await say(page, { kicker: "Identity", title: "Sign in with ThunderID", body: "The clinic app is a browser app: it uses <b>authorization code + PKCE</b> against ThunderID 1.1.2, running in the same Kubernetes cluster.", target: page.getByRole("button", { name: /sign in/i }), where: "bc" });
+await page.getByRole("button", { name: /sign in/i }).click();
+await page.waitForURL(/idp\.clinic\.localhost:8080/);
+await page.locator("input#username, input[name=username]").first().waitFor();
+await say(page, { kicker: "ThunderID", title: "The clinic's identity provider", body: "Clinicians, roles and the clinic API's permissions live here. Dr. Lind is a <b>Physician</b>: she may read patients and draft notes.", where: "br" }, 4500);
+await clearNote(page);
+await type(page.locator("input#username, input[name=username]").first(), env.DR_LIND_USERNAME);
+await type(page.locator("input[type=password]"), env.DR_LIND_PASSWORD);
+await wait(page, 600);
+await page.getByRole("button", { name: /sign in/i }).click();
+await page.getByTestId("patient-table").waitFor({ timeout: 30000 });
+await wait(page, 1200);
+await say(page, { kicker: "Access token", title: "What the app is allowed to do", body: "The token carries <b>patients:read</b> and <b>notes:draft</b>, issued for one audience: the clinic API (RFC 8707 resource indicator).", target: page.getByTestId("access-card"), where: "bl" }, 7000);
+await say(page, { kicker: "Patients", title: "50 synthetic patients", body: "Generated with <b>Synthea</b> and stored in a HAPI FHIR server. The browser never talks to FHIR: the clinic API checks the token and its <b>patients:read</b> permission on every call.", target: page.getByTestId("patient-table"), where: "br" }, 7000);
+await say(page, { kicker: "Synthetic identifiers", title: "Personnummer and MRN", body: "Every patient has a Swedish personnummer from <b>Skatteverket's official test list</b> (never assigned to real people) and a clinic MRN. No real patient data anywhere.", target: page.locator("th", { hasText: "Personnummer" }), where: "br" }, 6500);
+await clearNote(page);
+await type(page.getByLabel("Search patients"), PATIENT.search);
+await page.waitForFunction(() => document.querySelector('[data-testid="patient-count"]')?.textContent === "1", null, { timeout: 10000 });
+await wait(page, 1200);
+await page.getByTestId("patient-row").first().click();
+await wait(page, 1000);
+
+// ── Act 2: the governed agent ─────────────────────────────────────────────────────────────────────────────
+await chapter(page, { kicker: "Act 2", title: "Summarize this patient", body: "The assistant is an AI agent written in Ballerina. WSO2 Agent Manager built it from GitHub, deployed it, and governs every model and tool call." }, 5000 * SPEED);
+await say(page, { kicker: "Clinical assistant", title: "An agent managed by WSO2 Agent Manager", body: "The question goes to the clinic API (signed-in user), which calls the agent's Agent Manager endpoint. The agent's API key never reaches the browser.", target: page.getByTestId("assistant"), where: "bl" }, 6500);
+await page.getByTestId("summarize").click();
+await say(page, { kicker: "Behind the scenes", title: "Model calls through the AI Gateway", body: "Every LLM call goes through Agent Manager's <b>AI Gateway</b> to OpenRouter: one place for keys, policies and token usage.", where: "bl" }, 6000);
+await say(page, { kicker: "Behind the scenes", title: "FHIR tools through an MCP proxy", body: "The agent reads FHIR through Agent Manager's <b>MCP proxy</b>, signed in with its own <b>AgentID</b>. Its role grants <b>read and search only</b>.", where: "bl" }, 6000);
+await page.getByTestId("agent-turn").first().waitFor({ timeout: 160000 });
+await clearNote(page);
+await wait(page, 1500);
+await page.getByTestId("agent-turn").first().evaluate((el) => el.parentElement.scrollTo({ top: 0, behavior: "smooth" }));
+await say(page, { kicker: "Result", title: "Grounded in FHIR", body: "A decision-support summary built only from tool results: conditions, medications, encounters, observations.", target: page.getByTestId("turns"), where: "bl" }, 6000);
+await clearNote(page);
+await page.getByTestId("agent-turn").first().evaluate(async (el) => {
+  const box = el.parentElement; const step = () => new Promise((r) => setTimeout(r, 40));
+  for (let y = 0; y < box.scrollHeight; y += 6) { box.scrollTop = y; await step(); }
+});
+await wait(page, 2500);
+await say(page, { kicker: "Governance", title: "Now ask it to write", body: "Writing to the record is not part of the agent's role. Let's see who stops it.", target: page.getByTestId("ask-input"), where: "bl" }, 4500);
+await clearNote(page);
+await type(page.getByTestId("ask-input"), "Add a note to her record: patient reports mild headache.");
+await wait(page, 500);
+await page.getByTestId("ask-send").click();
+await page.getByTestId("agent-turn").nth(1).waitFor({ timeout: 160000 });
+await wait(page, 800);
+await page.getByTestId("agent-turn").nth(1).scrollIntoViewIfNeeded();
+await say(page, { kicker: "Blocked by the platform", title: "403 at the MCP proxy", body: "The agent <b>did</b> call the FHIR <b>create</b> tool. Agent Manager's gateway refused it: <b>clinic-fhir:write</b> is not granted to its AgentID. The prompt is not the control; the platform is.", target: page.getByTestId("agent-turn").nth(1), where: "bl" }, 8000);
+await clearNote(page);
+
+// ── Agent Manager tour ────────────────────────────────────────────────────────────────────────────────────
+if (process.env.DEMO_SKIP_CONSOLE !== "1") {
+  const amp = await context.newPage();
+  await amp.bringToFront();
+  await amp.goto(AMP);
+  await chapter(amp, { kicker: "Behind the scenes", title: "WSO2 Agent Manager", body: "Where the agent, its model access, its tools and its identity are managed, and where every run is traced." }, 4500 * SPEED);
+  await amp.locator("input#username, input[name=username]").first().waitFor();
+  await type(amp.locator("input#username, input[name=username]").first(), "admin");
+  await type(amp.locator("input[type=password]"), "admin");
+  await amp.getByRole("button", { name: /sign in/i }).first().click();
+  // Let the console finish its sign-in callback before navigating (navigating early leaves it loading forever).
+  await amp.waitForURL(/console\.amp\.localhost:8080\/org\//, { timeout: 30000 });
+  await amp.waitForLoadState("networkidle").catch(() => {});
+  await amp.waitForTimeout(2500);
+  await amp.goto(AMP + AGENT);
+  await amp.getByText("Configure", { exact: true }).first().waitFor({ timeout: 30000 });
+  await wait(amp, 2500);
+  await say(amp, { kicker: "Agent", title: "Built and deployed by Agent Manager", body: "Source on GitHub, built from its Dockerfile (Ballerina 2201.14 on Java 25), deployed to the cluster with its own endpoint and API key.", where: "br" }, 6500);
+  await amp.getByText("Configure", { exact: true }).first().click(); await wait(amp, 3000);
+  await say(amp, { kicker: "Model access", title: "LLM configuration", body: "The agent gets a per-agent proxy to the <b>OpenRouter</b> provider. The OpenRouter key stays in Agent Manager.", where: "br" }, 5500);
+  const toolsTab = amp.getByRole("tab", { name: /Tool Configurations/i });
+  if (await toolsTab.count()) { await toolsTab.click(); await wait(amp, 2500);
+    await say(amp, { kicker: "Tools", title: "MCP binding", body: "The <b>Clinic FHIR</b> MCP server is bound to this agent. Agent Manager injects the proxy URL; the agent never sees the FHIR server's address.", where: "br" }, 6000); }
+  await amp.getByText("Agent ID", { exact: true }).first().click(); await wait(amp, 3000);
+  await say(amp, { kicker: "Agent identity", title: "AgentID", body: "The agent has its own identity in Agent Manager, separate from any user. Its credentials are injected at deploy time.", where: "br" }, 5500);
+  const rolesTab = amp.getByRole("tab", { name: /^Roles$/i });
+  if (await rolesTab.count()) { await rolesTab.click(); await wait(amp, 2500);
+    await say(amp, { kicker: "Least privilege", title: "One role: read-only FHIR", body: "<b>clinic-clinical-agent</b> grants <b>clinic-fhir:read</b> only. Even if the agent asks for write scopes, its token comes back with read.", where: "br" }, 6500); }
+  await amp.goto(AMP + "/org/default/mcp-proxies"); await wait(amp, 2500);
+  await amp.getByText("Clinic FHIR (MCP)").click();
+  await amp.getByText("Edit MCP Server").waitFor({ timeout: 30000 }).catch(() => {});
+  await amp.waitForLoadState("networkidle").catch(() => {});
+  await wait(amp, 2500);
+  await say(amp, { kicker: "MCP Servers", title: "Clinic FHIR behind Agent Manager", body: "WSO2's <b>fhir-mcp-server</b>, registered as an MCP proxy with OAuth (AgentID) security. Seven tools, every one mapped to a scope.", where: "br" }, 6500);
+  const manage = amp.getByRole("tab", { name: "Manage Tools" });
+  if (await manage.count()) { await manage.click(); await wait(amp, 3500); }
+  const security = amp.getByRole("tab", { name: "Security" });
+  if (await security.count()) {
+    await security.click(); await wait(amp, 2000);
+    const scopes = amp.getByRole("tab", { name: "Scopes" });
+    if (await scopes.count()) { await scopes.click(); await wait(amp, 1500); }
+    await amp.mouse.move(860, 600);
+    for (let i = 0; i < 10; i++) { await amp.mouse.wheel(0, 45); await amp.waitForTimeout(60); }
+    await wait(amp, 1500);
+  }
+  await say(amp, { kicker: "Tool scopes", title: "read · write · delete · user", body: "Unmapped tools would be allowed by default, so every tool has a scope. Only <b>read</b> (get_capabilities, search, read) is granted to an agent.", where: "br" }, 6500);
+  await amp.goto(AMP + AGENT + "/environment/default/observability/traces");
+  await amp.locator("tbody tr", { hasText: "post /chat" }).first().waitFor({ timeout: 60000 }).catch(() => {});
+  await wait(amp, 4000);
+  await say(amp, { kicker: "Observability", title: "Every run is traced", body: "Input, output, duration, tokens and spans for each conversation turn, sent by the agent to Agent Manager over OTLP.", where: "br" }, 6000);
+  const rows = amp.locator("tbody tr", { hasText: "post /chat" });
+  if (await rows.count()) {
+    // The newest turn is the refused write: its spans include the blocked create.
+    await rows.first().click();
+    await amp.getByText(/execute_tool|invoke_agent/).first().waitFor({ timeout: 30000 }).catch(() => {});
+    await wait(amp, 4000);
+    await say(amp, { kicker: "Trace", title: "Agent → model → tools", body: "One conversation turn as a span tree: <b>invoke_agent</b>, each model call through the AI Gateway (with token usage), and each <b>execute_tool</b> call.", where: "br" }, 7000);
+    const createSpan = amp.getByText(/execute_tool create/).first();
+    if (await createSpan.count()) {
+      await createSpan.click();
+      await amp.getByText("Output Messages").first().waitFor({ timeout: 20000 }).catch(() => {});
+      await wait(amp, 2000);
+      await amp.mouse.move(1110, 600);   // the span's detail pane: scroll to its output (the 403)
+      for (let i = 0; i < 8; i++) { await amp.mouse.wheel(0, 45); await amp.waitForTimeout(70); }
+      await say(amp, { kicker: "Evidence", title: "The refused write, on record", body: "The agent tried to <b>create</b> an Observation (input on the right). Agent Manager's MCP proxy answered <b>403</b>: not granted to its AgentID role. Nothing reached FHIR.", target: createSpan, where: "bl" }, 9000);
+    }
+  }
+  await clearNote(amp);
+  await chapter(amp, { kicker: "Coming next", title: "Guardrails, delegation, evaluation", body: "PII masking before the model sees a personnummer, on-behalf-of writes for the signed-in clinician, and evaluations on the traces." }, 6000 * SPEED);
+}
+await page.bringToFront().catch(() => {});
+await wait(page, Number(process.env.DEMO_HOLD || 8) * 1000);
+await browser.close();

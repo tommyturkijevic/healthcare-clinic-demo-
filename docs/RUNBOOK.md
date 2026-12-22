@@ -43,3 +43,17 @@ infra/k8s/deploy.sh facade               # build image in the VM, k3d image impo
 ```
 
 Reset the data: `kubectl -n clinic delete deploy/hapi-fhir pvc/hapi-data`, then `deploy.sh hapi` and `load.sh` again.
+
+## MCP in Agent Manager + Act 2 (Phase 3)
+
+```bash
+infra/k8s/deploy.sh fhirmcp        # wso2/fhir-mcp-server (digest-pinned) in ns clinic
+infra/amp/setup.sh mcp             # amp-api hostAlias (shared, approved), proxy clinic-fhir, scopes, role, binding
+infra/amp/setup.sh settings        # agent endpoint timeout 120 s
+infra/amp/setup.sh agent           # build + deploy the agent from origin/main
+node tools/ui-check/act2.mjs       # headless Act 2 check (summary + blocked write)
+demorun/run.sh                     # recorded walkthrough (visible Chrome, notes on screen)
+```
+
+If public-sector-demo's `setup.sh mcp` runs after ours, it replaces amp-api's hostAliases list and drops our
+entry. Running proxies keep working; re-run `infra/amp/setup.sh mcp` before changing the clinic-fhir proxy.

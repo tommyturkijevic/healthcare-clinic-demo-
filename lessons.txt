@@ -138,3 +138,29 @@ Fix / rule:    Put the optional file in a COPY that always matches something: `C
 [2026-12-22] [Phase 2] Server-side sort can use fields the user doesn't see
 What happened: HAPI `_sort=family` also sorts on maiden names, so the list looked unsorted.
 Fix / rule:    Sort on what is displayed. Look at the screenshot, not only the counts.
+
+[2026-12-22] [Phase 3] Never test a deny path with a destructive call
+What happened: my first governance probe included a real `delete` of a patient "to show it is blocked". The safety
+               classifier refused it, correctly: if the gateway had been misconfigured, data would be gone.
+Fix / rule:    Prove denials with harmless calls (a read-only ungranted tool, or a write whose payload is invalid).
+
+[2026-12-22] [Phase 3] Read the provider connector before trusting it with tools
+What happened: ballerinax/ai.openrouter 1.0.3 (latest) mangles tool_call ids and drops parallel tool calls; every tool
+               turn fails with a 400 from the model. A plain chat test (Phase 0) never exercised that path.
+Fix / rule:    Test the exact feature (tool calling, multi-turn) through the real provider before building on it.
+               ai.openai 1.6.0 + relay rewriting `model` works for any OpenAI-compatible gateway.
+
+[2026-12-22] [Phase 3] Platform timeouts stack up: check every hop
+What happened: long agent turns failed twice, at 30 s (AMP agent RestApi resilience.timeout) and at 15 s (gateway
+               default on our own HTTPRoute, a 504 without CORS headers that the browser reports as "Failed to fetch").
+Fix / rule:    For any synchronous LLM path, list each hop's timeout. Read the trace: the agent finished, the client
+               did not get the answer -> it's a hop, not the agent.
+
+[2026-12-22] [Phase 3] Framework helpers can depend on the container type
+What happened: ai:getPermittedMcpToolConfigs returned configs whose dispatcher got nil arguments; argument wrapping
+               only happens for tools that come from an ai:McpBaseToolKit.
+Fix / rule:    When a helper's output goes into another API, read how that API consumes it (here tool.bal).
+
+[2026-12-22] [Demo] Let an SPA finish its login callback before navigating
+What happened: the scripted AMP console tour navigated right after login and the console stayed on a loading screen.
+Fix / rule:    After an OIDC login in automation, wait for network idle on the landing page before deep links.
