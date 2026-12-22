@@ -4,6 +4,7 @@ import ballerina/ai;
 import ballerina/http;
 import ballerina/log;
 import ballerinax/ai.openrouter;
+import ballerinax/amp as _;  // traces to Agent Manager (configured by entrypoint.sh)
 
 configurable int port = 8000;
 configurable string llmUrl = "";      // injected by AMP (modelConfig → BAL_CONFIG_VAR_LLMURL)

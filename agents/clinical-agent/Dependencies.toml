@@ -448,6 +448,21 @@ modules = [
 
 [[package]]
 org = "ballerinax"
+name = "amp"
+version = "1.2.1"
+dependencies = [
+	{org = "ballerina", name = "data.jsondata"},
+	{org = "ballerina", name = "http"},
+	{org = "ballerina", name = "io"},
+	{org = "ballerina", name = "jballerina.java"},
+	{org = "ballerina", name = "observe"}
+]
+modules = [
+	{org = "ballerinax", packageName = "amp", moduleName = "amp"}
+]
+
+[[package]]
+org = "ballerinax"
 name = "openrouter"
 version = "1.1.0"
 dependencies = [
@@ -469,7 +484,8 @@ dependencies = [
 	{org = "ballerina", name = "log"},
 	{org = "ballerina", name = "otel"},
 	{org = "ballerinai", name = "observe"},
-	{org = "ballerinax", name = "ai.openrouter"}
+	{org = "ballerinax", name = "ai.openrouter"},
+	{org = "ballerinax", name = "amp"}
 ]
 modules = [
 	{org = "clinic", packageName = "clinical_agent", moduleName = "clinical_agent"}

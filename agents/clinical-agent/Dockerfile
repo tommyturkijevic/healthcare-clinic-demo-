@@ -10,7 +10,8 @@ FROM eclipse-temurin:25-jre-alpine
 WORKDIR /app
 COPY --from=build /src/target/bin/clinical_agent.jar app.jar
 COPY openapi.yaml /openapi.yaml
+COPY entrypoint.sh /app/entrypoint.sh
 RUN adduser -D -u 10014 agent
 USER 10014
 EXPOSE 8000
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["/app/entrypoint.sh"]
