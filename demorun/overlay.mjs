@@ -21,6 +21,7 @@ const STYLE = `
 #demo-chapter .k{font-size:13px;letter-spacing:.12em;text-transform:uppercase;color:#fb923c;font-weight:700}
 #demo-chapter h1{font-size:44px;line-height:1.1;margin:10px 0 16px;font-weight:700}
 #demo-chapter p{font-size:19px;color:#cbd5e1;margin:0}
+#demo-note,#demo-chapter .w{zoom:${Number(process.env.DEMO_NOTE_ZOOM || 1)}}
 `;
 
 async function ensureStyle(page) {

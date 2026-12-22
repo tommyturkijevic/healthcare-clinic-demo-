@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Build the PUT body for the clinical agent's model config (Phase 4 guardrails).
 
-usage: guardrails_plan.py <guardrails.json> <names.json> <provider> [--token-limit N/DURATION] [--log-payload]
+usage: guardrails_plan.py <guardrails.json> <names.json> <provider> [--token-limit N/DURATION] [--block-extra REGEX] [--log-payload]
 names.json: a JSON list of the synthetic cohort's given and family names (from HAPI). The NAME entity masks exactly
 those names in the clinician's message: a demo stand-in for name recognition (NER), which a regex cannot do.
 --log-payload appends log-message (request payload) so the gateway log shows what leaves for OpenRouter (verification
@@ -28,6 +28,13 @@ def main():
         for p in policies:
             if p["name"] == "token-based-ratelimit":
                 p["paths"][0]["params"]["totalTokenLimits"] = [{"count": int(count), "duration": duration}]
+    if "--block-extra" in a:   # demo Act 4: a policy change on the live route (an extra blocked pattern)
+        extra = a[a.index("--block-extra") + 1]
+        re.compile(extra)
+        for p in policies:
+            if p["name"] == "regex-guardrail":
+                req = p["paths"][0]["params"]["request"]
+                req["regex"] = req["regex"] + "|(?i:" + extra + ")"
     if "--log-payload" in a:
         policies.append({"name": "log-message", "version": "v1.0.3", "paths": [{"path": "/chat/completions",
                          "methods": ["POST"], "params": {"request": {"payload": True, "headers": False}}}]})

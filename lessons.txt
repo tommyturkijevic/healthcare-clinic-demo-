@@ -210,3 +210,18 @@ Fix / rule:    Resource servers enforce what they need (actor + scope); the IdP'
 What happened: a draft written a second earlier was missing from the list: HAPI reuses identical search results
                for 60 s.
 Fix / rule:    Send Cache-Control: no-cache on searches that must see fresh writes.
+
+[2026-12-22] [Phase 6] A platform feature can be broken for everyone, quietly
+What happened: every evaluation run on the shared cluster had failed since 5 Dec (401 on the eval job's own client),
+               including the other project's monitors, and nothing surfaced it except Argo workflow status.
+Fix / rule:    Check the run history, not only that a create call returned 201. Read the product's source for its
+               own recovery path before changing shared state, and get the owner's OK first.
+
+[2026-12-22] [Phase 6] zsh echo rewrites backslashes
+What happened: r=$(cmd); echo "$r" | python3 -c json.load ... failed: zsh's echo turned \\ sequences into escapes.
+Fix / rule:    Pipe the command straight into the parser, or use printf '%s'.
+
+[2026-12-22] [Phase 6] Test every button once, including Sign Out
+What happened: sign-out had never worked (ThunderID app without a sign-out flow); nobody noticed until the demo had
+               to switch users.
+Fix / rule:    The verification for a UI covers every control the demo or a user can press, not only the happy path.

@@ -165,6 +165,7 @@ ouHandle: default
 url: http://localhost:5175
 logoUrl: "emoji:🩺"
 authFlowHandle: clinician-signin-flow
+signOutFlowId: 01900000-0000-7000-8000-00000000006a   # ThunderID's default sign-out flow (without it, /oauth2/logout fails)
 allowedUserTypes: [Person]
 inboundAuthConfig:
   - type: oauth2

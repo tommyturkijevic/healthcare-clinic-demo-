@@ -3,6 +3,8 @@
 #   DEMO_SPEED=1.3 demorun/run.sh     slower (1 = normal, 0.7 = faster)
 #   DEMO_SKIP_CONSOLE=1 demorun/run.sh  only the clinic app (Acts 1-2)
 #   DEMO_WINDOW=maximized|fixed demorun/run.sh  (default: fullscreen)
+#   DEMO_SCALE=2 demorun/run.sh        normal Mac size (default 1: pages laid out twice as wide)
+#   DEMO_START_HOLD=0 demorun/run.sh   no still seconds on the title card (default 7)
 set -euo pipefail
 cd "$(dirname "$0")"
 ROOT="$(cd .. && pwd)"
@@ -19,4 +21,6 @@ if ! ok http://localhost:5175/; then
 fi
 echo "▶ demo starting (speed ${DEMO_SPEED:-1}, window ${DEMO_WINDOW:-fullscreen}); Chrome opens in 2 s"
 sleep 2
-node demo.mjs || { echo "✗ demo stopped with an error (see above)"; exit 1; }
+"$ROOT/demorun/reset-notes.sh" >/dev/null 2>&1 || true   # each run starts with an empty Draft notes card
+node demo.mjs || { echo "✗ demo stopped with an error (see above)"
+  echo "… restoring the agent's guardrail policy (the demo changes it live in Act 4)"; "$ROOT/infra/amp/setup.sh" guardrails >/dev/null 2>&1; exit 1; }

@@ -89,3 +89,15 @@ demorun/reset-notes.sh             # remove the agent's drafts before a recordin
 - Adding resources to the ThunderID template needs a reinstall: `helm uninstall thunderid`, delete the PVCs
   `thunderid-certs-pvc`, `thunderid-database-pvc`, `thunderid-secrets-pvc` (never `hapi-data`), then `deploy.sh thunderid`.
   Signed-in sessions end; the clinic API and the agent fetch the new keys.
+
+## Evaluation (Phase 6, Act 6)
+
+```bash
+infra/amp/setup.sh monitors            # continuous "Clinic session checks", every 5 min (rule-based, clinic-monitor.json)
+infra/amp/setup.sh monitors --past 30  # one-off "Last demo session" over the last 30 min; runs at once (the demo does this)
+```
+
+If every monitor run fails with "Token request failed: HTTP 401": the org's eval client secret is out of step with AMP
+Thunder. With Tommy's OK (shared platform): back up and delete the org's row in `agentmanager.org_publisher_credentials`
+(DB password from secret `amp-postgresql`, never printed), then create a monitor: AMP regenerates the client secret.
+LLM-judge evaluators need an OpenAI / Anthropic / Google / Groq / Mistral key (none configured).

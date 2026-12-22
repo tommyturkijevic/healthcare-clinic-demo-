@@ -268,6 +268,6 @@ case "${1:-all}" in
   guardrails) shift; login; guardrails "$@" ;;
   agentenv) login; agentenv ;;
   monitors) shift; login; monitors "$@" ;;
-  all) login; project; provider; agent; agentenv; mcp; settings; guardrails ;;  # monitors: see RUNBOOK (eval runs blocked, Phase 6)
+  all) login; project; provider; agent; agentenv; mcp; settings; guardrails; monitors ;;
   *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|agentenv|monitors|all]"; exit 2 ;;
 esac
