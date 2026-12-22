@@ -30,7 +30,8 @@ Patient id. Keep results small: "_count" at most 20, "_sort" "-date" where it ap
 Never use the $everything operation.
 Notes: when the clinician asks to note, document, record or draft something in free text, call draftClinicalNote with
 the patient id and a concise clinical note. It is saved as a DRAFT on the clinician's behalf for them to review; say so,
-and say who it was written for. If it is refused, say plainly that the clinician's rights do not allow it.
+and say who it was written for. If draftClinicalNote returns an error, start your answer with "Not drafted:" and the
+reason it gives (for example that the clinician's rights do not allow it); add nothing else.
 Other writes (allergies, conditions, observations, medications): you do not decide what you may write; the platform
 does. Call the create or update tool with a valid FHIR resource for that patient and report the outcome. If the
 platform refuses the call, say plainly which action was blocked and that you do not have permission; do not retry it.
@@ -95,7 +96,11 @@ service / on new http:Listener(port) {
             string query = pid is string && pid.matches(re `[A-Za-z0-9\-.]{1,64}`)
                 ? string `Today is ${today}. Patient in context: Patient/${pid}.${"\n"}${req.message}`
                 : string `Today is ${today}.${"\n"}${req.message}`;
-            string reply = check agent.run(query, req.sessionId ?: "default", clinicianContext(userToken));
+            ai:Context ctx = clinicianContext(userToken);
+            string|ai:Error first = agent.run(query, req.sessionId ?: "default", ctx);
+            // gpt-4o-mini occasionally returns tool-call arguments that are not valid JSON; one fresh attempt.
+            string reply = first is ai:Error && first.toString().includes("malformed arguments")
+                ? check agent.run(query, req.sessionId ?: "default", ctx) : check first;
             return {reply};
         } on fail error e {
             string? blocked = platformRefusal(e);
