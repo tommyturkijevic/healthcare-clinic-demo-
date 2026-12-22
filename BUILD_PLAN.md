@@ -18,7 +18,7 @@
 - ThunderID is no longer native, so the "native" rows in sections 4–5 move into the cluster.
 
 **Memory: the demo machine has 24 GB, so the 24 GB budget still applies.** The dev machine has 32 GB. Do not use the extra 8 GB.
-- Colima `agent-manager` VM: **12 GB** (*proposed*: AMP 8 GB documented minimum + about 4 GB for the clinic namespace). The profile currently has 16 GB and 8 CPU; resize it to 12 GB.
+- Colima `agent-manager` VM: **12 GB** (AT RISK, see prior-art memory finding) (*proposed*: AMP 8 GB documented minimum + about 4 GB for the clinic namespace). The profile currently has 16 GB and 8 CPU; resize it to 12 GB.
 - Every clinic pod gets explicit `resources.requests/limits` (*proposed*: HAPI 2 GiB, ThunderID 384 MiB, FHIR MCP 384 MiB, agent 512 MiB, facade 512 MiB). Measure the real usage and record it in `docs/RESOURCES.md`.
 - Host: VM 12 GB + native SPA/node ~0.3 GB + macOS and apps 5–6 GB ≈ 18 GB, leaving about 6 GB of headroom on 24 GB (*estimate*).
 
@@ -27,6 +27,27 @@
 - **Never modify, scale or delete alvkulla's resources.** The clinic lives in its own `clinic` namespace and its own AMP project.
 - **Ports move:** the dev SPA moves from 5173 to **5175**, and any host-exposed facade port from 9096 to **9097**. k3d publishes only the ports fixed at cluster creation (8080, 8443, 6550, 10082, 11080, 11082, 11085, 19080, 19443). The browser reaches in-cluster services through AMP's existing ingress on 8080, or through `kubectl port-forward` (`# verify`; record the method in `docs/RUNBOOK.md`).
 - **Memory:** keep the VM at 16 GB during development. Pod limits enforce the clinic budget. Track AMP + clinic usage (excluding alvkulla) in `docs/RESOURCES.md`. Before the demo, run **one full rehearsal at 12 GB** (`colima start agent-manager --memory 12`).
+
+**Agents are deployed BY Agent Manager (Tommy, 22 Dec). This replaces "externally-hosted" everywhere below.**
+- The clinical agent is created in AMP as a platform-hosted agent (component type `agent-api`). AMP builds it from Git with the installed `amp-ballerina-buildpack` ClusterWorkflow and deploys it in its data plane. This is how alvkulla's agents run on this cluster.
+- Consequences:
+  - The agent's `Ballerina.toml` pins `distribution = "2201.13.4"`, because the buildpack supports 2201.13.x only (public-sector-demo). `ballerina/ai` 1.18.0 compatibility with 2201.13.4 is `# verify`.
+  - The source must be in a GitHub repo, with a git secret in AMP.
+  - AMP injects the LLM URL and key as `BAL_CONFIG_VAR_LLMURL` / `LLMAPIKEY`.
+  - Traces are exported with `ballerinax/amp`.
+- Non-agent services (HAPI, FHIR MCP, ThunderID, facade) are plain Deployments in namespace `clinic`.
+
+**Prior art on this same cluster: `~/src/wso2/public-sector-demo/docs/VERIFICATION_LOG.md` (alvkulla, verified 5–16 Dec 2026).** It already answers several Phase 0 spikes. Re-check them for the clinic, but plan around these findings:
+- **OpenRouter via the `openai` template works,** and token usage is parsed. LLM-as-judge works through the OpenRouter provider, so no separate judge key is needed (`# verify` for the clinic).
+- **The MCP proxy rejects private upstreams** (SSRF guard). Workaround: a hostAlias on amp-api pointing to a public placeholder IP.
+- **Unmapped tools are default-permit.** Map every FHIR MCP tool to a scope.
+- **The gateway consumes `Authorization`.** Pass the user and OBO tokens in custom headers (`X-User-Token`).
+- **Agent sandbox egress** allows only DNS, port 8090, the AI gateway, and public 80/443. Anything else (facade, FHIR MCP direct) needs an additive NetworkPolicy. ThunderID on service port **8090** is reachable.
+- **`host.*.internal` does not resolve from AMP pods.** The Mac is `192.168.64.1` and the VM is `192.168.64.2`.
+- **`pii-masking-regex` masks one JSONPath (the newest message) only.** Response regex needs a buffering relay (OpenRouter chunked replies). regex-guardrail v1.0.1 breaks on tool-call replies (null content).
+- **Do not delete and recreate an LLM provider** (it leaves an orphan route).
+- **OpenBao runs in dev mode,** so git secrets are lost on VM restart. Re-create them after a restart.
+- **⚠ Memory:** a 6 CPU / 12 GB VM was unstable under load (API timeouts, controllers crash-looping). It became stable at 8 CPU / 16 GB. **This puts the 12 GB target on a 24 GB machine at risk.** Measure early, and test at 12 GB before Phase 3.
 
 **Other decisions**
 - **SPA → agent:** the SPA sends Dr. Lind's ThunderID access token. The agent validates it (issuer, audience, signature) and uses it as the subject token for the Act 5 OBO exchange.

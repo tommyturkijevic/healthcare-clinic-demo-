@@ -32,3 +32,12 @@ Root cause:    The plan assumed a fresh install, and the ports were chosen witho
 Fix / rule:    Inspect a profile or cluster (namespaces, helm list, docker ps, published ports) before
                resizing or installing into it. Check every planned host port with `lsof -iTCP -sTCP:LISTEN`
                and `docker ps` before using it.
+
+[2026-12-22] [Pre-Phase 0] Look for prior art on the same machine before running spikes
+What happened: A sibling project (~/src/wso2/public-sector-demo, "alvkulla") on the same cluster had already
+               verified most Phase 0 unknowns: OpenRouter via AMP, the Ballerina buildpack (2201.13.x only),
+               the MCP proxy SSRF guard, the gateway consuming Authorization, sandbox egress limits,
+               PII-masking limits and VM sizing.
+Root cause:    RESEARCH.md was written without that project's findings.
+Fix / rule:    Before a spike, grep sibling projects' VERIFICATION_LOG/RUNBOOK for the same question.
+               Re-verify, but don't rediscover from scratch.
