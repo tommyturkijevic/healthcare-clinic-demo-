@@ -1,5 +1,5 @@
 openapi: 3.0.3
-info: {title: Clinical agent, version: 0.2.0}
+info: {title: Clinical agent, version: 0.3.0}
 paths:
   /health:
     get: {responses: {"200": {description: ok}}}
@@ -8,7 +8,7 @@ paths:
       requestBody:
         content:
           application/json:
-            schema: {type: object, required: [message], properties: {message: {type: string}, sessionId: {type: string}}}
+            schema: {type: object, required: [message], properties: {message: {type: string}, sessionId: {type: string}, patientId: {type: string}}}
       responses:
         "200":
           description: reply

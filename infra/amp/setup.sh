@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|all]
+#   guardrails [--token-limit N/DUR] [--log-payload]: Phase 4 policies on the agent's LLM route (no redeploy)
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
 #   * never delete and recreate an LLM provider (orphan route on the gateway)
@@ -200,6 +201,25 @@ agentkey() {
   echo "✓ $a: LLM proxy key re-issued and agent redeployed"
 }
 
+# Phase 4: guardrails on the clinical agent's own LLM route (model config). Takes effect on the gateway without
+# rebuilding or redeploying the agent. Extra args go to guardrails_plan.py (--token-limit 5000/1m, --log-payload).
+guardrails() {
+  kubectl --context "$CTX" -n clinic exec -i deploy/fhir-mcp -- python - > "$TMP/names.json" <<'NAMES_END'
+import json, urllib.request
+b = json.load(urllib.request.urlopen("http://hapi-fhir.clinic.svc.cluster.local:8080/fhir/Patient?_count=500&_elements=name"))
+names = {x for e in b.get("entry", []) for n in e["resource"].get("name", [])
+         for x in [n.get("family")] + n.get("given", []) if x}
+print(json.dumps(sorted(names)))
+NAMES_END
+  python3 infra/amp/guardrails_plan.py infra/amp/clinic-agent-guardrails.json "$TMP/names.json" "$PROVIDER" "$@" > "$TMP/gr.json"
+  local cfg
+  cfg="$(api "/orgs/{org}/projects/$PROJECT/agents/clinical-agent/model-configs" | json "[c['uuid'] for c in d['configs'] if c['type']=='llm'][0]")"
+  api -X PUT "/orgs/{org}/projects/$PROJECT/agents/clinical-agent/model-configs/$cfg" --input "$TMP/gr.json" >/dev/null
+  api "/orgs/{org}/projects/$PROJECT/agents/clinical-agent/model-configs/$cfg" \
+    | json "', '.join(p['name'] for p in d['envMappings']['default']['configuration']['policies'])" \
+    | sed 's/^/✓ clinical-agent LLM guardrails: /'
+}
+
 case "${1:-all}" in
   login) login ;;
   project) login; project ;;
@@ -209,6 +229,7 @@ case "${1:-all}" in
   agentkey) login; agentkey ;;
   mcp) login; mcp ;;
   settings) login; settings ;;
-  all) login; project; provider; agent; mcp; settings ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|all]"; exit 2 ;;
+  guardrails) shift; login; guardrails "$@" ;;
+  all) login; project; provider; agent; mcp; settings; guardrails ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|settings|guardrails|all]"; exit 2 ;;
 esac

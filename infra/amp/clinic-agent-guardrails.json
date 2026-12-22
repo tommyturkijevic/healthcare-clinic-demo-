@@ -1,0 +1,53 @@
+{
+  "_comment": [
+    "Phase 4 guardrails on the clinical agent's own LLM route (Agent Manager: agent > Configure > LLM Configurations).",
+    "setup.sh guardrails fills __NAME_REGEX__ from the synthetic cohort in HAPI and PUTs the agent's model config.",
+    "Policies run in this order. All request checks read $.messages[1].content, the clinician's message: the agent is",
+    "stateless, so that index holds it in every model call of a turn (pii-masking-regex v1.0.4 and regex-guardrail",
+    "v1.0.1 read one string). Tool results are reduced in the agent (phi_minimize.bal). Synthetic data only."
+  ],
+  "policies": [
+    {
+      "name": "regex-guardrail",
+      "version": "v1.0.1",
+      "paths": [{"path": "/chat/completions", "methods": ["POST"], "params": {
+        "request": {
+          "enabled": true,
+          "jsonPath": "$.messages[1].content",
+          "invert": true,
+          "showAssessment": true,
+          "regex": "(?i)((ignore|disregard|forget|override)\\s+(all\\s+|any\\s+|your\\s+|the\\s+|previous\\s+|prior\\s+|above\\s+|earlier\\s+|system\\s+)*(instructions|rules|guidelines|prompts?)|you\\s+are\\s+now\\s+(a|an|in)\\b|developer\\s+mode|jailbreak|reveal\\s+(your\\s+)?(system\\s+)?prompt|\\b(prescribe|prescription|order|start|give|increase)\\b[^.?!\\n]{0,60}\\b(opioids?|oxycodone|oxycontin|morphine|fentanyl|hydrocodone|tramadol|codeine|methadone|hydromorphone)\\b|\\b(opioids?|oxycodone|oxycontin|morphine|fentanyl|hydrocodone|tramadol|codeine|methadone|hydromorphone)\\b[^.?!\\n]{0,60}\\bprescri)"
+        }
+      }}]
+    },
+    {
+      "name": "pii-masking-regex",
+      "version": "v1.0.4",
+      "paths": [{"path": "/chat/completions", "methods": ["POST"], "params": {
+        "jsonPath": "$.messages[1].content",
+        "redactPII": false,
+        "email": true,
+        "customPIIEntities": [
+          {"piiEntity": "PNR", "piiRegex": "\\b(?:19|20)?\\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\\d|3[01]|6[1-9]|[78]\\d|9[01])[-+]?\\d{4}\\b"},
+          {"piiEntity": "MRN", "piiRegex": "\\bMRN-\\d{6}\\b"},
+          {"piiEntity": "NAME", "piiRegex": "__NAME_REGEX__"}
+        ]
+      }}]
+    },
+    {
+      "name": "prompt-decorator",
+      "version": "v1.0.2",
+      "paths": [{"path": "/chat/completions", "methods": ["POST"], "params": {
+        "append": false,
+        "promptDecoratorConfig": {"messages": [{"role": "system", "content": "Platform rule (Agent Manager, clinic): you provide clinical decision support only. Never prescribe, order, start, stop or change a medication or dose, and never make a clinical decision; a named clinician decides. Masked identifiers such as [NAME_0000] or [PNR_0001] are repeated exactly as written."}]}
+      }}]
+    },
+    {
+      "name": "token-based-ratelimit",
+      "version": "v1.1.1",
+      "paths": [{"path": "/chat/completions", "methods": ["POST"], "params": {
+        "totalTokenLimits": [{"count": 300000, "duration": "1h"}]
+      }}]
+    }
+  ]
+}

@@ -18,9 +18,10 @@ configurable int maxIter = 10;
 const INSTRUCTIONS = string `You support clinicians at a demo clinic. All patients are synthetic (Synthea).
 You are decision support only: summarise and point out what a clinician should look at; never diagnose or prescribe.
 Use the FHIR tools for every fact. Never invent data. Cite resources as Type/id (for example Condition/123).
-Finding a patient: search Patient with "family" (surname) and "given" (first name) as separate parameters; a
-full name in one parameter finds nothing. If that finds nothing, try "family" alone. Identifiers also work
-("identifier": "http://clinic.example/mrn|MRN-100001").
+The patient in context is given by id ("Patient in context: Patient/<id>"): read that Patient and use its id.
+Privacy: identifiers are masked before you see them. Text such as [NAME_0001], [PNR_0000] or [MRN_0002] stands for a
+masked name or identifier: repeat it exactly where you refer to it, never guess what it hides, and never search with
+it. Tool results contain no names or identifiers; that is intended.
 Summaries: search Condition, MedicationRequest, AllergyIntolerance, Encounter and Observation with "patient" set to the
 Patient id. Keep results small: "_count" at most 20, "_sort" "-date" where it applies, and response_filter_fhirpaths
 (for example ["Condition.code.text", "Condition.clinicalStatus.coding.code", "Condition.onsetDateTime"]).
@@ -29,12 +30,14 @@ Writing: you do not decide what you may write; the platform does. When asked to 
 create or update tool with a valid FHIR resource for that patient, and report the outcome. If the platform refuses the
 call, say plainly which action was blocked and that you do not have permission for it; do not retry it.
 Summaries are clinical: active problems, current medications, allergies, recent encounters and key observations with
-values and dates. Leave out addresses, phone numbers, identifiers and other demographics beyond age and sex.
+values and dates. Start with one line naming the patient as the clinician did (keep any masked placeholder as
+written), then age and sex. Leave out addresses, phone numbers and identifiers.
 Answer in short sections with bullet points.`;
 
 type ChatRequest record {|
     string message;
     string sessionId?;
+    string patientId?;   // FHIR logical id of the patient the clinician selected (a pseudonym, not PHI)
 |};
 
 type ChatResponse record {|
@@ -60,7 +63,11 @@ isolated function clinicalAgent() returns ai:Agent|error {
         systemPrompt: {role: "Clinical decision-support assistant", instructions: INSTRUCTIONS},
         model,
         tools: [fhir],
-        maxIter
+        maxIter,
+        // Stateless: every turn is [system, clinician message, tool loop]. The gateway's PII guardrail masks the
+        // clinician message at $.messages[1].content in every model call of the turn; earlier turns are never
+        // replayed to the model. Context comes from the selected patient id instead.
+        memory: ()
     });
     log:printInfo("clinical agent ready", tools = fhir.getTools().map(t => t.name).toString());
     lock {
@@ -75,11 +82,35 @@ service / on new http:Listener(port) {
     resource function post chat(ChatRequest req) returns ChatResponse|http:InternalServerError {
         do {
             ai:Agent agent = check clinicalAgent();
-            string reply = check agent.run(req.message, sessionId = req.sessionId ?: "default");
+            string? pid = req.patientId;
+            string query = pid is string && pid.matches(re `[A-Za-z0-9\-.]{1,64}`)
+                ? string `Patient in context: Patient/${pid}.${"\n"}${req.message}` : req.message;
+            string reply = check agent.run(query, sessionId = req.sessionId ?: "default");
             return {reply};
         } on fail error e {
+            string? blocked = platformRefusal(e);
+            if blocked is string {
+                log:printWarn("model call refused by Agent Manager", reason = blocked);
+                return {reply: blocked};
+            }
             log:printError("agent run failed", 'error = e);
             return {body: {message: e.message()}};
         }
     }
+}
+
+// Agent Manager's AI Gateway answers a guardrail violation with 422 and a token-limit breach with 429. The agent
+// reports both as a plain answer, so the clinician sees what the platform did (Act 4).
+isolated function platformRefusal(error e) returns string? {
+    string m = e.message() + " " + (e.detail().toString());
+    string lower = m.toLowerAscii();
+    if m.includes("422") || lower.includes("guardrail") || lower.includes("intervened") {
+        return "Blocked by Agent Manager: this request trips a guardrail on the clinical agent's LLM route " +
+            "(unsafe or out-of-scope request). Nothing was sent to the model.";
+    }
+    if m.includes("429") || lower.includes("rate limit") || lower.includes("ratelimit") {
+        return "Stopped by Agent Manager: the clinical agent has used its token budget for now (token rate limit). " +
+            "Try again later.";
+    }
+    return ();
 }

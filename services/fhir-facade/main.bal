@@ -51,6 +51,7 @@ type Bundle record {BundleEntry[] entry = [];};
 public type AgentQuestion record {|
     string message;
     string sessionId?;
+    string patientId?;   // the selected patient's FHIR id; the agent reads that patient instead of searching by name
 |};
 
 public type AgentAnswer record {|
@@ -118,7 +119,12 @@ isolated function subjectOf(string authorization) returns string|error {
 isolated function askAgent(AgentQuestion q, string user) returns AgentAnswer|error {
     // One conversation per clinician and SPA session; never shared between users.
     string sessionId = user + ":" + (q.sessionId ?: "default");
-    http:Response res = check agent->post("/clinical-agent/chat", {message: q.message, sessionId},
+    map<json> payload = {message: q.message, sessionId};
+    string? pid = q.patientId;
+    if pid is string {
+        payload["patientId"] = pid;
+    }
+    http:Response res = check agent->post("/clinical-agent/chat", payload,
         {"Host": agentHost, "X-API-Key": agentApiKey});
     json body = check res.getJsonPayload();
     if res.statusCode >= 300 {

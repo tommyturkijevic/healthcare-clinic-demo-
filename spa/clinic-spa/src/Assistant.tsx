@@ -46,7 +46,7 @@ export function Assistant({ patient, getAccessToken }: { patient: SelectedPatien
       const r = await fetch(new URL("/agent/chat", apiBaseUrl), {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ message, sessionId: session }),
+        body: JSON.stringify({ message, sessionId: session, patientId: patient?.id }),
       });
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body.message ?? `Assistant error (${r.status})`);

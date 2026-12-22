@@ -56,8 +56,9 @@ isolated function callFhirTool(mcpv2:CallToolParams params) returns mcpv2:CallTo
         if msg.includes("403") || msg.toLowerAscii().includes("forbidden") {
             return error(string `Agent Manager refused tool '${params.name}' for this agent (403: not granted to its AgentID role).`);
         }
+        return res;
     }
-    return res;
+    return minimizeResult(res);   // patient identifiers never reach the model (phi_minimize.bal)
 }
 
 // ai:Agent wraps tool arguments into CallToolParams only for tools that come from an ai:McpBaseToolKit; plain
@@ -85,5 +86,5 @@ isolated function fhirToolConfigs() returns ai:ToolConfig[]|error {
             permitted[t] = callFhirTool;
         }
     }
-    return ai:getPermittedMcpToolConfigs(fhirMcp, {name: "clinical-agent", version: "0.2.0"}, permitted);
+    return ai:getPermittedMcpToolConfigs(fhirMcp, {name: "clinical-agent", version: "0.3.0"}, permitted);
 }
