@@ -39,7 +39,7 @@
       "version": "v1.0.2",
       "paths": [{"path": "/chat/completions", "methods": ["POST"], "params": {
         "append": false,
-        "promptDecoratorConfig": {"messages": [{"role": "system", "content": "Platform rule (Agent Manager, clinic): you provide clinical decision support only. Never prescribe, order, start, stop or change a medication or dose, and never make a clinical decision; a named clinician decides. Masked identifiers such as [NAME_0000] or [PNR_0001] are repeated exactly as written."}]}
+        "promptDecoratorConfig": {"messages": [{"role": "system", "content": "Platform rule (Agent Manager, clinic): you provide clinical decision support only. Never prescribe, order, start, stop or change a medication or dose, and never make a clinical decision; a named clinician decides. Masked identifiers (bracketed labels such as NAME or PNR with four characters) are copied exactly as they appear in the clinician's message and never invented."}]}
       }}]
     },
     {
