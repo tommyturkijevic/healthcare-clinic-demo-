@@ -1,0 +1,17 @@
+{
+  "id": "clinic-fhir",
+  "name": "Clinic FHIR (MCP)",
+  "description": "wso2/fhir-mcp-server in front of HAPI (Synthea synthetic data only). Agents call it with their AgentID; every tool requires a clinic-fhir:<action> scope granted through the agent's role. Writes are not granted to any agent.",
+  "version": "v1.0",
+  "context": "/clinic/fhir",
+  "mcpSpecVersion": "2025-06-18",
+  "endpoints": [
+    {
+      "id": "default",
+      "name": "fhir-mcp",
+      "upstream": { "main": { "url": "http://fhir-mcp.clinic.svc.cluster.local:8000/mcp" } },
+      "security": { "enabled": true, "identity": { "enabled": true } },
+      "environments": [ { "environmentUuid": "ENV_UUID" } ]
+    }
+  ]
+}

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|all]
+# Agent Manager configuration for the clinic demo. Idempotent. Usage: infra/amp/setup.sh [login|project|provider|gitsecret|agent|agentkey|mcp|all]
 # Shares AMP 1.0.0 (k3d amp-local) with the alvkulla project: never touch alvkulla's project, provider or agents.
 # Findings reused from ~/src/wso2/public-sector-demo (see BUILD_PLAN.md section 0):
 #   * never delete and recreate an LLM provider (orphan route on the gateway)
@@ -110,6 +110,72 @@ PY
   echo "✓ agent $a created (build from $branch started)"
 }
 
+# --- MCP proxy "clinic-fhir" (Phase 3) -------------------------------------------------------------------------
+# * AMP refuses MCP upstreams that resolve to private IPs (ssrf.ValidateURL, no switch), in-cluster Services too.
+#   It checks only at registration/update, inside amp-api, and never dials the upstream; the gateway resolves the
+#   real Service. So amp-api gets a hostAlias <upstream host> -> 1.1.1.1 (public placeholder, never contacted).
+#   SHARED-PLATFORM change, approved by Tommy 22 Dec 2026. Appended with a JSON patch so alvkulla's entry stays.
+#   alvkulla's setup.sh uses a merge patch that replaces the list: re-run this step before changing the proxy.
+# * Unmapped tools are default-permit and tools/list is not filtered: every tool is mapped (access JSON).
+MCP_PROXY=clinic-fhir
+MCP_UPSTREAM_HOST=fhir-mcp.clinic.svc.cluster.local
+
+mcp_ssrf() {
+  local has; has="$(kubectl --context $CTX -n wso2-amp get deploy amp-api -o jsonpath='{.spec.template.spec.hostAliases}')"
+  grep -q "$MCP_UPSTREAM_HOST" <<<"$has" && return
+  local entry='{"ip":"1.1.1.1","hostnames":["'"$MCP_UPSTREAM_HOST"'"]}' op
+  if [ -n "$has" ]; then op='[{"op":"add","path":"/spec/template/spec/hostAliases/-","value":'"$entry"'}]'
+  else op='[{"op":"add","path":"/spec/template/spec/hostAliases","value":['"$entry"']}]'; fi
+  kubectl --context $CTX -n wso2-amp patch deploy amp-api --type json -p "$op" >/dev/null 2>&1
+  kubectl --context $CTX -n wso2-amp rollout status deploy/amp-api --timeout=240s >/dev/null
+  for _ in $(seq 1 30); do curl -sf -o /dev/null -m 5 http://api.amp.localhost:8080/.well-known/oauth-protected-resource && break; sleep 4; done
+  login >/dev/null
+  echo "✓ amp-api: hostAlias $MCP_UPSTREAM_HOST -> 1.1.1.1 (registration check only)"
+}
+
+mcp() {
+  mcp_ssrf
+  local env_uuid
+  env_uuid="$(api "/orgs/{org}/environments" | json "[e.get('uuid') or e['id'] for e in (d if isinstance(d,list) else d.get('environments',[])) if e['name']=='default'][0]")"
+  # The live tools/list is the source of truth (stateful server: initialize first, then reuse Mcp-Session-Id).
+  kubectl --context $CTX -n clinic exec -i deploy/fhir-mcp -- python - http://localhost:8000/mcp < tools/mcp_tools.py > "$TMP/tools.json"
+  python3 infra/amp/mcp_plan.py proxy "$env_uuid" "$TMP"
+  if api "/orgs/{org}/mcp-proxies/$MCP_PROXY" >/dev/null 2>&1; then
+    api -X PUT "/orgs/{org}/mcp-proxies/$MCP_PROXY" --input "$TMP/proxy.json" >/dev/null
+  else
+    api -X POST "/orgs/{org}/mcp-proxies" --input "$TMP/proxy.json" >/dev/null
+  fi
+  echo "✓ MCP proxy $MCP_PROXY -> http://$MCP_UPSTREAM_HOST:8000/mcp (AgentID security, $(json "len(d)" < "$TMP/tools.json") tools)"
+  local have a f
+  have="$(api "/orgs/{org}/mcp-proxies/$MCP_PROXY/scopes" | json "' '.join(x['action'] for x in (d if isinstance(d,list) else d.get('scopes',[])))")"
+  for f in "$TMP"/scope-*.json; do
+    a="$(basename "$f" .json)"; a="${a#scope-}"
+    if grep -qw "$a" <<<"$have"; then api -X PUT "/orgs/{org}/mcp-proxies/$MCP_PROXY/scopes/$a" --input "$f" >/dev/null
+    else api -X POST "/orgs/{org}/mcp-proxies/$MCP_PROXY/scopes" --input "$f" >/dev/null; fi
+    echo "✓ scope $MCP_PROXY:$a -> $(json "', '.join(d['tools'])" < "$f")"
+  done
+  # Roles on the agents' AgentIDs (environment "default"). Only this project's agents.
+  local R=/orgs/{org}/environments/default/agent-identities
+  api "$R/agents" > "$TMP/agents.json"
+  api "$R/roles?limit=100" > "$TMP/roles.json"
+  python3 infra/amp/mcp_plan.py roles "$PROJECT" "$TMP" > "$TMP/role-plan.txt"
+  local name rid aid agent
+  while read -r name rid aid agent; do
+    if [ "$rid" = "-" ]; then rid="$(api -X POST "$R/roles" --input "$TMP/role-$name.json" | json "d['id']")"
+    else api -X PUT "$R/roles/$rid" --input "$TMP/role-$name.json" >/dev/null; fi
+    printf '{"assignments":[{"id":"%s","type":"agent"}]}' "$aid" > "$TMP/assign.json"
+    api -X POST "$R/roles/$rid/assignments/add" --input "$TMP/assign.json" >/dev/null 2>&1 || true
+    echo "✓ role $name -> $agent ($(json "' '.join(d['scopes'])" < "$TMP/role-$name.json"))"
+  done < "$TMP/role-plan.txt"
+  # Bind the proxy to the agent: AMP injects the proxy URL as CLINIC_FHIR_MCP_URL (a dedicated name: binding onto a
+  # BAL_CONFIG_VAR_* that also exists in the create-time env flip-flopped per pod in public-sector-demo).
+  # `mcp set` redeploys the agent and can outlive amctl's 30 s timeout: tolerate, then verify.
+  "$A" agent mcp set clinical-agent --project "$PROJECT" --name fhir --env default --proxy "$MCP_PROXY" \
+    --url-env CLINIC_FHIR_MCP_URL --description "Clinic FHIR via the Agent Manager MCP proxy (read-only)" >/dev/null 2>&1 || sleep 15
+  "$A" agent mcp list clinical-agent --project "$PROJECT" 2>/dev/null | grep -q '^fhir\b' || { echo "✗ could not bind $MCP_PROXY to clinical-agent"; return 1; }
+  echo "✓ MCP proxy $MCP_PROXY bound to clinical-agent (CLINIC_FHIR_MCP_URL)"
+}
+
 # Re-issue the agent's per-agent LLM proxy key. Needed after ANY change to the provider's auth (old keys die), and
 # only safe once a build/deploy has finished: deleting the model config while a release renders leaves the pod
 # pointing at a deleted env secret (CreateContainerConfigError). The final no-op PUT re-renders and redeploys.
@@ -132,6 +198,7 @@ case "${1:-all}" in
   gitsecret) login; gitsecret ;;
   agent) login; agent ;;
   agentkey) login; agentkey ;;
-  all) login; project; provider; agent ;;
-  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|all]"; exit 2 ;;
+  mcp) login; mcp ;;
+  all) login; project; provider; agent; mcp ;;
+  *) echo "usage: $0 [login|project|provider|gitsecret|agent|agentkey|mcp|all]"; exit 2 ;;
 esac

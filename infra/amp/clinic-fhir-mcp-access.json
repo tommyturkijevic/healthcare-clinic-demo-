@@ -1,0 +1,16 @@
+{
+  "_comment": "Tool access in Agent Manager for MCP proxy clinic-fhir. EVERY tool from tools/list must appear in exactly one scope: unmapped tools are default-permit (setup.sh mcp fails otherwise). Roles grant scopes to agents' AgentIDs. write/delete/user are defined but granted to no agent, so the gateway denies them (Act 2: blocked write). The only allowed write is the OBO note via the clinic API (Phase 5).",
+  "scopes": {
+    "read":   { "description": "Read and search FHIR resources (synthetic patients)", "tools": ["get_capabilities", "search", "read"] },
+    "write":  { "description": "Create or update FHIR resources: not granted to agents", "tools": ["create", "update"] },
+    "delete": { "description": "Delete FHIR resources: not granted to agents", "tools": ["delete"] },
+    "user":   { "description": "SMART user context (unused: authorization is disabled upstream)", "tools": ["get_user"] }
+  },
+  "roles": {
+    "clinic-clinical-agent": {
+      "agent": "clinical-agent",
+      "description": "Clinical decision-support agent: read and search only",
+      "actions": ["read"]
+    }
+  }
+}

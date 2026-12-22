@@ -315,6 +315,10 @@ dependencies = [
 	{org = "ballerina", name = "url"},
 	{org = "ballerina", name = "uuid"}
 ]
+modules = [
+	{org = "ballerina", packageName = "mcp", moduleName = "mcp"},
+	{org = "ballerina", packageName = "mcp", moduleName = "mcp.v2"}
+]
 
 [[package]]
 org = "ballerina"
@@ -355,6 +359,9 @@ version = "1.10.3"
 dependencies = [
 	{org = "ballerina", name = "io"},
 	{org = "ballerina", name = "jballerina.java"}
+]
+modules = [
+	{org = "ballerina", packageName = "os", moduleName = "os"}
 ]
 
 [[package]]
@@ -477,11 +484,13 @@ dependencies = [
 [[package]]
 org = "clinic"
 name = "clinical_agent"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
 	{org = "ballerina", name = "ai"},
 	{org = "ballerina", name = "http"},
 	{org = "ballerina", name = "log"},
+	{org = "ballerina", name = "mcp"},
+	{org = "ballerina", name = "os"},
 	{org = "ballerina", name = "otel"},
 	{org = "ballerinai", name = "observe"},
 	{org = "ballerinax", name = "ai.openrouter"},
