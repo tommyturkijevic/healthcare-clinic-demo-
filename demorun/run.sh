@@ -19,4 +19,4 @@ if ! ok http://localhost:5175/; then
 fi
 echo "▶ demo starting (speed ${DEMO_SPEED:-1}, window ${DEMO_WINDOW:-fullscreen}); Chrome opens in 2 s"
 sleep 2
-node demo.mjs
+node demo.mjs || { echo "✗ demo stopped with an error (see above)"; exit 1; }

@@ -172,5 +172,8 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
   await chapter(amp, { kicker: "Coming next", title: "Guardrails, delegation, evaluation", body: "PII masking before the model sees a personnummer, on-behalf-of writes for the signed-in clinician, and evaluations on the traces." }, 6000 * SPEED);
 }
 await page.bringToFront().catch(() => {});
-await wait(page, Number(process.env.DEMO_HOLD || 8) * 1000);
+// The end card stays up for DEMO_HOLD seconds, then Chrome closes by itself.
+await chapter(page, { kicker: "End of demo", title: "Thank you",
+  body: "Synthetic data only · WSO2 Agent Manager · ThunderID · HAPI FHIR · Ballerina" }, Number(process.env.DEMO_HOLD || 8) * 1000);
 await browser.close();
+console.log("✓ demo finished");
