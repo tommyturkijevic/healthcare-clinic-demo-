@@ -2,3 +2,19 @@
 
 _Started 2026-12-22. Runtime: everything in AMP's k3d cluster (Colima profile `agent-manager`), namespace `clinic`. See BUILD_PLAN.md section 0._
 
+## Agent Manager (shared AMP 1.0.0, project `clinic`)
+
+```bash
+infra/amp/setup.sh provider   # clinic-openrouter provider (built-in API-Key security; policies in clinic-provider-policies.json)
+infra/amp/setup.sh agent      # create clinical-agent (docker build from public repo) or start a build of origin/<branch>
+infra/amp/setup.sh agentkey   # re-issue the agent's LLM proxy key + redeploy (after ANY provider auth change)
+infra/amp/bin/amctl agent build list clinical-agent --project clinic
+infra/amp/bin/amctl agent traces clinical-agent --project clinic --env default
+infra/amp/bin/amctl agent traces export clinical-agent --project clinic --env default --since 1h
+# call the agent (key in .env CLINICAL_AGENT_API_KEY)
+curl -H "X-API-Key: $CLINICAL_AGENT_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"message":"..."}' http://default-default.am-gateway.localhost:19080/clinical-agent/chat
+```
+
+After a VM boot: re-add `host.k3d.internal` to the k3d node's /etc/hosts and CoreDNS NodeHosts, or agent image pulls fail (ImagePullBackOff). `up.sh` will do this.
+Code change to the agent: commit, push, `infra/amp/setup.sh agent`.

@@ -99,3 +99,9 @@ What happened: I changed the provider auth and tested old keys at the same time.
                invalidates existing keys, so "401" mixed two causes.
 Fix / rule:    After every auth change: re-issue keys first (setup.sh agentkey for the agent), then test.
                Never recreate a model config while a build/deploy is rendering.
+
+[2026-12-22] [Phase 0] Read the module README before designing infra around it
+What happened: The plan built a gRPC-vs-relay decision tree for traces. ballerinax/amp simply exports OTLP/HTTP to
+               the endpoint and key that AMP already injects. Only a 6-line entrypoint was needed.
+Fix / rule:    Check the vendor module's README/configurables (in ~/.ballerina/repositories/.../docs/README.md)
+               before adding relays or collectors.

@@ -127,7 +127,7 @@ Verify each row first (section 2). "Source" is RESEARCH.md; treat as the target,
 **Host:** MacBook, M5, 24 GB RAM, macOS.
 
 - AMP and the clinic stack run **at the same time**. The Car Care plan's profile switch and buffer collector are **not** used.
-- **Trace path (Tommy's decision):** first try Ballerina OTLP/gRPC **directly** to AMP. Only if that fails (gRPC rejected, or `x-amp-api-key` required and Ballerina cannot send it) run a **tiny stateless OTLP relay** that adds the header and forwards. No persistent queue, no file exporter, no profile switch. Memory for the relay is **proposed** at 64–128 MB; measure and record (`# verify`).
+- **Trace path (verified 22 Dec):** `ballerinax/amp` exports OTLP/HTTP straight to the AMP gateway `/otel` endpoint with the injected agent API key. No relay. (The original gRPC-first / relay-fallback plan is superseded.)
 - *Suggestion* from RESEARCH.md: two Colima profiles side by side: **AMP at 8 GB** (documented minimum) and a **~4 GB `clinic` profile**.
 - ThunderID 1.1.1 runs **natively** (not inside the clinic VM), on port 8090.
 - macOS and apps: *estimate* 5–6 GB.
