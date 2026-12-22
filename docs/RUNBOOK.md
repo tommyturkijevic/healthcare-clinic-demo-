@@ -101,3 +101,12 @@ If every monitor run fails with "Token request failed: HTTP 401": the org's eval
 Thunder. With Tommy's OK (shared platform): back up and delete the org's row in `agentmanager.org_publisher_credentials`
 (DB password from secret `amp-postgresql`, never printed), then create a monitor: AMP regenerates the client secret.
 LLM-judge evaluators need an OpenAI / Anthropic / Google / Groq / Mistral key (none configured).
+
+## Shut down
+
+```bash
+./down.sh          # stop the clinic app (5175) and the agent-manager Colima VM: frees its 16 GB, deletes nothing
+./down.sh --app    # stop only the clinic app's dev server
+colima start --profile agent-manager   # bring everything back (pods restart by themselves), then demorun/run.sh
+```
+The agent-manager VM is shared with the public-sector (alvkulla) demo; stopping it stops that demo too.
