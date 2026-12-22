@@ -14,21 +14,36 @@ import ballerina/mcp.v2 as mcpv2;
 final readonly & string[] PATIENT_KEEP = ["resourceType", "id", "gender", "birthDate", "deceasedBoolean",
     "deceasedDateTime", "maritalStatus"];
 
+// MCP results arrive read-only: build new values instead of editing them.
 isolated function minimizeResult(mcpv2:CallToolResult r) returns mcpv2:CallToolResult {
-    mcpv2:CallToolResult out = r.clone();
-    foreach mcpv2:ContentBlock c in out.content {
-        if c is mcpv2:TextContent {
-            json|error parsed = c.text.fromJsonString();
-            if parsed is json {
-                c.text = minimize(parsed).toJsonString();
-            }
-        }
+    mcpv2:ContentBlock[] content = from mcpv2:ContentBlock c in r.content select minimizeBlock(c);
+    map<anydata> out = {};
+    foreach [string, anydata] [k, v] in r.entries() {
+        out[k] = v;
     }
-    json sc = out?.structuredContent;
+    out["content"] = content;
+    json sc = r?.structuredContent;
     if sc !is () {
-        out.structuredContent = minimize(sc);
+        out["structuredContent"] = minimize(sc);
     }
-    return out;
+    mcpv2:CallToolResult|error res = out.cloneWithType();
+    return res is mcpv2:CallToolResult ? res : {content: [], isError: true};   // fail closed: never pass raw data on
+}
+
+isolated function minimizeBlock(mcpv2:ContentBlock c) returns mcpv2:ContentBlock {
+    if c !is mcpv2:TextContent {
+        return c;
+    }
+    json|error parsed = c.text.fromJsonString();
+    if parsed is error {
+        return c;   // plain text (an error message from the server): no FHIR resource in it
+    }
+    mcpv2:TextContent t = {'type: "text", text: minimize(parsed).toJsonString()};
+    mcpv2:Annotations? a = c?.annotations;
+    if a !is () {
+        t.annotations = a;
+    }
+    return t;
 }
 
 isolated function minimize(json j) returns json {
