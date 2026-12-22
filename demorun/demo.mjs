@@ -309,14 +309,23 @@ if (process.env.DEMO_SKIP_CONSOLE !== "1") {
   // ── Act 6: evaluation ──────────────────────────────────────────────────────────────────────────────────
   await chapter(amp, { kicker: "Act 6", title: "Every session, scored", body: "Agent Manager evaluates the traces of this demo with rule-based checks: privacy of the answers, tool success, loop length, latency and tokens." }, 5000 * SPEED);
   await evalStarted;
-  const MON = AMP + AGENT + "/environment/default/evaluation/monitor";
-  await amp.goto(MON); await wait(amp, 3000);
+  // Wait for the one-off run (Agent Manager API), then go there through the console's own menu: loading a deep link
+  // makes the console start over and stay on its loading screen.
+  const runDone = () => new Promise((res) => execFile(ROOT + "infra/amp/bin/amctl",
+    ["api", "/orgs/{org}/projects/clinic/agents/clinical-agent/monitors/clinic-last-session/runs"], (e, out) => {
+      try { res(["success", "failed"].includes(JSON.parse(out).runs[0].status)); } catch { res(false); } }));
+  for (let i = 0; i < 30 && !(await runDone()); i++) await amp.waitForTimeout(5000);
+  await amp.keyboard.press("Escape").catch(() => {});
+  await wait(amp, 800);
+  await amp.getByText("Monitors", { exact: true }).first().click();
+  await amp.getByText("Last demo session").first().waitFor({ timeout: 30000 }).catch(() => {});
+  await wait(amp, 2500);
   await say(amp, { kicker: "Monitors", title: "Continuous and per session", body: "<b>Clinic session checks</b> scores new traces every 5 minutes. <b>Last demo session</b> was started a few minutes ago over exactly this demo's traces.", where: "br" }, 7000);
   await clearNote(amp);
-  await amp.goto(MON + "/view/clinic-last-session");
-  for (let i = 0; i < 12 && (await amp.getByText("No evaluation data").count()); i++) { await amp.waitForTimeout(10000); await amp.reload(); await amp.waitForTimeout(3000); }
+  await amp.getByText("Last demo session").first().click();
+  await amp.getByText("Evaluation Summary").first().waitFor({ timeout: 30000 }).catch(() => {});
   await wait(amp, 3000);
-  await say(amp, { kicker: "Evaluation", title: "Scores for this session", body: "Each evaluator scores every turn. <b>Tool steps succeeded</b> is below 100%: the refused allergy write counts as a failed step, so governance shows up in the scores too.", where: "br" }, 9000);
+  await say(amp, { kicker: "Evaluation", title: "Scores for this session", body: "Every turn of this demo, scored by five rule-based evaluators: no masked labels left in answers, tool steps, loop length, latency and tokens. A failing check shows here and links to its trace.", where: "br" }, 9000);
   await amp.mouse.move(...(await at(amp, 0.55, 0.6)));
   for (let i = 0; i < 10; i++) { await amp.mouse.wheel(0, 50); await amp.waitForTimeout(70); }
   await say(amp, { kicker: "Next step", title: "An LLM judge, the same way", body: "AI judges (safety, groundedness, helpfulness) plug into the same monitor with an OpenAI, Anthropic, Google, Groq or Mistral key. This demo uses rule-based checks only.", where: "br" }, 7000);
