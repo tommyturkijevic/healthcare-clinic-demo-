@@ -40,9 +40,6 @@ service / on relayListener {
     }
 }
 
-final string:RegExp PNR_RE = re `(?:19|20)?[0-9]{6}[-+]?[0-9]{4}`;
-final string:RegExp MRN_RE = re `MRN-[0-9]{6}`;
-final string:RegExp EMAIL_RE = re `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`;
 
 isolated function redactToolCallHistory(json[] messages) returns json[] {
     json[] out = [];
@@ -67,8 +64,7 @@ isolated function redactToolCall(json tc) returns json {
     if args !is string {
         return tc;
     }
-    string redacted = EMAIL_RE.replaceAll(MRN_RE.replaceAll(PNR_RE.replaceAll(args, "[redacted]"), "[redacted]"),
-        "[redacted]");
+    string redacted = redactIdentifiers(args);
     json|error parsed = redacted.fromJsonString();
     if parsed is map<json> && parsed["type"] == "Patient" && parsed["searchParam"] is map<json> {
         map<json> sp = <map<json>>parsed["searchParam"];

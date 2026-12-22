@@ -15,6 +15,15 @@ final readonly & string[] PATIENT_KEEP = ["resourceType", "id", "gender", "birth
     "deceasedDateTime", "maritalStatus"];
 
 // MCP results arrive read-only: build new values instead of editing them.
+// Identifier patterns redacted wherever text goes back to the model: tool results (the FHIR server echoes a bad id
+// in its error) and, in the relay, earlier tool-call arguments. Personnummer, MRN, e-mail.
+final string:RegExp PNR_RE = re `(?:19|20)?[0-9]{6}[-+]?[0-9]{4}`;
+final string:RegExp MRN_RE = re `MRN-[0-9]{6}`;
+final string:RegExp EMAIL_RE = re `[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}`;
+
+isolated function redactIdentifiers(string s) returns string =>
+    EMAIL_RE.replaceAll(MRN_RE.replaceAll(PNR_RE.replaceAll(s, "[redacted]"), "[redacted]"), "[redacted]");
+
 // Observation (or component) codes whose free-text value identifies the patient. LOINC 56799-0 = Address.
 final readonly & string[] SENSITIVE_CODES = ["56799-0"];
 
@@ -50,10 +59,8 @@ isolated function minimizeBlock(mcpv2:ContentBlock c) returns mcpv2:ContentBlock
         return c;
     }
     json|error parsed = c.text.fromJsonString();
-    if parsed is error {
-        return c;   // plain text (an error message from the server): no FHIR resource in it
-    }
-    mcpv2:TextContent t = {'type: "text", text: minimize(parsed).toJsonString()};
+    string text = parsed is error ? c.text : minimize(parsed).toJsonString();   // plain text: a server message
+    mcpv2:TextContent t = {'type: "text", text: redactIdentifiers(text)};
     mcpv2:Annotations? a = c?.annotations;
     if a !is () {
         t.annotations = a;
