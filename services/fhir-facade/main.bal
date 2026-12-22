@@ -114,7 +114,9 @@ service / on new http:Listener(port) {
             return <http:BadRequest>{body: {message: "patient must be a FHIR id"}};
         }
         do {
-            json bundle = check hapi->get(string `/DocumentReference?subject=Patient/${patient}&_tag=${NOTE_TAG_SYSTEM}|${NOTE_TAG}&_sort=-date&_count=20`);
+            // no-cache: HAPI reuses identical search results for 60 s, which would hide a draft just written.
+            json bundle = check hapi->get(string `/DocumentReference?subject=Patient/${patient}&_tag=${NOTE_TAG_SYSTEM}|${NOTE_TAG}&_sort=-date&_count=20`,
+                {"Cache-Control": "no-cache"});
             json[] entries = bundle.entry is json[] ? <json[]>check bundle.entry : [];
             return from json e in entries select check toNote(check e.'resource);
         } on fail error e {
