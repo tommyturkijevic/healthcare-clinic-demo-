@@ -60,6 +60,21 @@ isolated function callFhirTool(mcpv2:CallToolParams params) returns mcpv2:CallTo
     return res;
 }
 
+// ai:Agent wraps tool arguments into CallToolParams only for tools that come from an ai:McpBaseToolKit; plain
+// ToolConfigs from getPermittedMcpToolConfigs get their raw arguments and the dispatcher receives nil.
+isolated class FhirToolKit {
+    *ai:McpBaseToolKit;
+    private final ai:ToolConfig[] & readonly tools;
+
+    isolated function init() returns error? {
+        ai:ToolConfig[] configs = check fhirToolConfigs();
+        self.tools = from ai:ToolConfig t in configs
+            select {name: t.name, description: t.description, parameters: t.parameters.cloneReadOnly(), caller: t.caller};
+    }
+
+    public isolated function getTools() returns ai:ToolConfig[] => self.tools;
+}
+
 isolated function fhirToolConfigs() returns ai:ToolConfig[]|error {
     map<ai:FunctionTool> permitted = {};
     foreach string t in READ_TOOLS {

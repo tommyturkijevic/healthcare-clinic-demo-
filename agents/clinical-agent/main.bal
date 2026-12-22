@@ -50,14 +50,14 @@ isolated function clinicalAgent() returns ai:Agent|error {
     // (llmModel); GPT_4O_MINI here only satisfies the provider's model enum. See llm_relay.bal.
     ai:ModelProvider model = check new openai:ModelProvider(llmApiKey, openai:GPT_4O_MINI,
         serviceUrl = string `http://127.0.0.1:${llmRelayPort}`, maxTokens = 1500, httpVersion = http:HTTP_1_1);
-    ai:ToolConfig[] tools = check fhirToolConfigs();
+    FhirToolKit fhir = check new;
     ai:Agent a = check new ({
         systemPrompt: {role: "Clinical decision-support assistant", instructions: INSTRUCTIONS},
         model,
-        tools,
+        tools: [fhir],
         maxIter
     });
-    log:printInfo("clinical agent ready", tools = tools.map(t => t.name).toString());
+    log:printInfo("clinical agent ready", tools = fhir.getTools().map(t => t.name).toString());
     lock {
         agentCache = a;
     }
