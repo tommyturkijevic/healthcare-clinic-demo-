@@ -9,16 +9,16 @@ const SPA = process.env.SPA_URL || "http://localhost:5175";
 mkdirSync(new URL("./out/", import.meta.url), { recursive: true });
 
 async function check(label, user, pass) {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ channel: process.env.PW_CHANNEL || "chrome" });  // installed Google Chrome, headless; no browser download
   const page = await browser.newPage();
   const errors = [];
-  page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+  page.on("console", (m) => m.type() === "error" && !m.location().url.endsWith("/favicon.ico") && errors.push(m.text()));  // ThunderID gate asks for /favicon.ico at the IdP root (401): harmless
   await page.goto(SPA);
   const signedOutShellVisible = await page.getByTestId("signed-in-user").isVisible().catch(() => false);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(/idp\.clinic\.localhost:8080/, { timeout: 15000 });
-  await page.getByLabel(/username/i).fill(user);
-  await page.getByLabel(/password/i).fill(pass);
+  await page.locator("input#username, input[name=username]").first().fill(user);
+  await page.locator("input[type=password]").fill(pass);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(SPA + "/**", { timeout: 20000 });
   await page.getByTestId("signed-in-user").waitFor({ timeout: 20000 });
@@ -27,7 +27,7 @@ async function check(label, user, pass) {
   const scopes = await page.getByTestId("scopes").textContent();
   await page.screenshot({ path: new URL(`./out/${label}.png`, import.meta.url).pathname, fullPage: true });
   await browser.close();
-  console.log(JSON.stringify({ label, signedOutShellVisible, name, scopes, consoleErrors: errors.length }));
+  console.log(JSON.stringify({ label, signedOutShellVisible, name, scopes, consoleErrors: errors.map((e) => e.slice(0, 160)) }));
 }
 
 await check("dr-lind", env.DR_LIND_USERNAME, env.DR_LIND_PASSWORD);

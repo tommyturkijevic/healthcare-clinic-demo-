@@ -19,3 +19,4 @@ _Started 2026-12-22. Runtime: everything in AMP's k3d cluster (Colima profile `a
 | clinic (clinical-agent pod only) | 136 Mi |
 
 VM `free -m`: 6698 MiB used of 15958 (buff/cache 7931). The clinic budget so far is ~4.5 GiB (AMP + clinic), well under the 12 GB VM target. HAPI, ThunderID, FHIR MCP and the facade aren't deployed yet.
+- 2026-12-22 Phase 1: ThunderID 1.1.2 pod 10–21 Mi (limit 384 Mi). SPA dev server is native (Vite).

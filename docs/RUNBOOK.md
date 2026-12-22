@@ -18,3 +18,16 @@ curl -H "X-API-Key: $CLINICAL_AGENT_API_KEY" -H 'Content-Type: application/json'
 
 After a VM boot: re-add `host.k3d.internal` to the k3d node's /etc/hosts and CoreDNS NodeHosts, or agent image pulls fail (ImagePullBackOff). `up.sh` will do this.
 Code change to the agent: commit, push, `infra/amp/setup.sh agent`.
+
+## Clinic namespace (ThunderID, later HAPI / FHIR MCP / facade)
+
+```bash
+infra/k8s/deploy.sh thunderid     # ThunderID 1.1.2 (official chart), bootstrap from infra/thunderid/clinic-resources.yaml.tmpl + .env
+infra/k8s/deploy.sh status
+# console: http://idp.clinic.localhost:8080/console  (admin / THUNDERID_ADMIN_PASSWORD in .env)
+(cd spa/clinic-spa && npm install && npx vite --host 127.0.0.1)   # http://localhost:5175
+node tools/ui-check/signin.mjs    # headless sign-in check for Dr. Lind and Nurse Kim (uses installed Google Chrome)
+```
+
+Users (synthetic): Dr. Lind (`lind`, Physician: patients:read + notes:draft), Nurse Kim (`kim`, Nurse: patients:read). Passwords are in `.env`.
+Changing the bootstrap: the chart's setup job runs on first install only. To re-import changed resources, uninstall and reinstall the release (SQLite on a PVC; `helm uninstall thunderid -n clinic && kubectl -n clinic delete pvc -l app.kubernetes.io/instance=thunderid`) or edit in the console. `# verify` the cleanest path when we first need it.

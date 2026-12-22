@@ -105,3 +105,18 @@ What happened: The plan built a gRPC-vs-relay decision tree for traces. ballerin
                the endpoint and key that AMP already injects. Only a 6-line entrypoint was needed.
 Fix / rule:    Check the vendor module's README/configurables (in ~/.ballerina/repositories/.../docs/README.md)
                before adding relays or collectors.
+
+[2026-12-22] [Phase 1] npm "latest" isn't always the version that matches the server
+What happened: @thunderid/react latest is 1.37.0, but ThunderID 1.1.2's own sample pins 1.0.9 (dist-tag release-1.0).
+Fix / rule:    For SDKs tied to a server release, take the version from that release's official sample app
+               (release assets), and check `npm view <pkg> dist-tags`.
+
+[2026-12-22] [Phase 1] Reuse the platform's ingress instead of adding ports or port-forwards
+What happened: AMP's gateway-default (:8080) accepts HTTPRoutes from any namespace, so ThunderID became browser-
+               reachable at http://idp.clinic.localhost:8080 with one small HTTPRoute.
+Fix / rule:    Before publishing ports, check `kubectl get gateway -A` listeners and allowedRoutes.
+
+[2026-12-22] [Phase 1] Don't block on big downloads for a test harness
+What happened: `npx playwright install chromium` hung for 10+ minutes and left a broken partial browser.
+Fix / rule:    Use the installed Google Chrome (`chromium.launch({ channel: "chrome" })`). Kill hung installers and
+               delete partial caches.
